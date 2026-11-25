@@ -1,0 +1,117 @@
+import XCTest
+
+@MainActor
+final class NestedPagerGestureTests: XCTestCase {
+    private let app = XCUIApplication()
+
+    override func setUp() async throws {
+        continueAfterFailure = false
+        UITestOrientation.set(.portrait)
+        app.launchArguments = ["--open-nested", "--window-regression"]
+        if name.contains("RTL") {
+            app.launchArguments.append("--rtl")
+        }
+        app.launch()
+    }
+
+    func testVerticalHandoffAndReadingPosition() {
+        let tab = app.buttons["专题"]
+        let list = app.tables["nested.长列表"]
+        XCTAssertTrue(list.waitForExistence(timeout: 8))
+        let expanded = tab.frame.midY
+        let window = app.windows.firstMatch
+        func drag(from: CGFloat, to: CGFloat) {
+            window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: from)).press(
+                forDuration: 0.06,
+                thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: to)),
+                withVelocity: .slow,
+                thenHoldForDuration: 0.2
+            )
+        }
+        drag(from: 0.84, to: 0.40)
+        let pinned = tab.frame.midY
+        XCTAssertLessThan(pinned, expanded - 40)
+        let marker = list.staticTexts["内容 8"]
+        XCTAssertTrue(marker.isHittable)
+        let readingY = marker.frame.midY
+        app.buttons["空列表"].tap()
+        XCTAssertTrue(app.tables["nested.空列表"].isHittable)
+        XCTAssertEqual(tab.frame.midY, pinned, accuracy: 1)
+        app.buttons["长列表"].tap()
+        XCTAssertEqual(marker.frame.midY, readingY, accuracy: 2)
+        drag(from: 0.55, to: 0.62)
+        XCTAssertEqual(tab.frame.midY, pinned, accuracy: 1)
+        XCTAssertGreaterThan(marker.frame.midY, readingY + 15)
+        drag(from: 0.36, to: 0.88)
+        XCTAssertEqual(tab.frame.midY, expanded, accuracy: 2)
+    }
+
+    func testOuterTabDragAndListInertia() throws {
+        let list = app.tables["nested.长列表"]
+        let outer = app.buttons["专题"]
+        XCTAssertTrue(list.waitForExistence(timeout: 8))
+        let expanded = outer.frame.midY
+        let window = app.windows.firstMatch
+        let height = window.frame.height
+        let start = outer.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(
+            forDuration: 0.06,
+            thenDragTo: start.withOffset(CGVector(dx: 0, dy: -height * 0.07)),
+            withVelocity: .slow,
+            thenHoldForDuration: 0.2
+        )
+        XCTAssertLessThan(outer.frame.midY, expanded - 15)
+
+        func position() throws -> Double {
+            let data = try XCTUnwrap((list.value as? String)?.data(using: .utf8))
+            let values = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Double])
+            return try XCTUnwrap(values["position"])
+        }
+        let before = try position()
+        let touch = window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72))
+        let distance = height * 0.22
+        touch.press(
+            forDuration: 0.05,
+            thenDragTo: touch.withOffset(CGVector(dx: 0, dy: -distance)),
+            withVelocity: .fast,
+            thenHoldForDuration: 0
+        )
+        // 松手后的正文位移超过手指行程，验证跨过吸顶点后仍有原生减速。
+        XCTAssertGreaterThan(try position() - before, distance + 15)
+        XCTAssertLessThan(outer.frame.midY, expanded - 70)
+    }
+
+    func testHorizontalEdges() {
+        checkHorizontalEdges(rtl: false)
+    }
+
+    func testHorizontalEdgesRTL() {
+        checkHorizontalEdges(rtl: true)
+    }
+
+    private func checkHorizontalEdges(rtl: Bool) {
+        XCTAssertTrue(app.buttons["长列表"].waitForExistence(timeout: 8))
+        XCTAssertEqual(app.buttons["专题"].frame.midX > app.buttons["其他"].frame.midX, rtl)
+        XCTAssertEqual(app.buttons["长列表"].frame.midX > app.buttons["短列表"].frame.midX, rtl)
+        for title in ["长列表", "短列表", "空列表", "其他"] {
+            let page = app.tables["nested." + title]
+            XCTAssertTrue(page.waitForExistence(timeout: 6))
+            XCTAssertTrue(page.isHittable)
+            if title != "其他" {
+                if rtl {
+                    page.swipeRight()
+                } else {
+                    page.swipeLeft()
+                }
+            }
+        }
+        let other = app.tables["nested.其他"]
+        if rtl {
+            other.swipeLeft()
+        } else {
+            other.swipeRight()
+        }
+        XCTAssertTrue(app.tables["nested.空列表"].isHittable)
+        XCTAssertTrue(app.buttons["空列表"].isSelected)
+    }
+}

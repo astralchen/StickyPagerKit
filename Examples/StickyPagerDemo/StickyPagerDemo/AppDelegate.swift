@@ -48,13 +48,19 @@ final class DemoLauncher: UIViewController {
         bounceButton.addAction(UIAction { [weak self] _ in
             self?.navigationController?.pushViewController(BounceDemoPager(), animated: true)
         }, for: .touchUpInside)
-        let stack = UIStackView(arrangedSubviews: [button, systemButton, bounceButton])
+        let nestedButton = UIButton(type: .system)
+        nestedButton.setTitle("双层分页演示", for: .normal)
+        nestedButton.addAction(UIAction { [weak self] _ in
+            self?.navigationController?.pushViewController(NestedDemoPager(), animated: true)
+        }, for: .touchUpInside)
+        let entries = [button, systemButton, bounceButton, nestedButton]
+        let stack = UIStackView(arrangedSubviews: entries)
         stack.axis = .vertical
         stack.alignment = .center
         stack.spacing = 24
         stack.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(stack)
-        for entry in [button, systemButton, bounceButton] {
+        for entry in entries {
             entry.titleLabel?.adjustsFontForContentSizeCategory = true
             entry.titleLabel?.numberOfLines = 0
             entry.titleLabel?.textAlignment = .center

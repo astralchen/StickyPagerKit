@@ -8,6 +8,30 @@ internal final class SPPageLayoutCoordinator {
         self.host = host
     }
 
+    /// 外层通过移动内层根视图承担未折叠距离，内层列表只叠加已折叠的 inset。
+    struct SharedHeader: Equatable {
+        let range: CGFloat
+        let offset: CGFloat
+    }
+
+    var sharedHeader: SharedHeader? {
+        didSet {
+            if (sharedHeader == nil) != (oldValue == nil), let host {
+                host.vertical.stopAnimation()
+                host.selection.updateScrollIndicatorVisibility()
+                (host.parent as? SPPageViewController)?.topBounce.applyPresentation()
+            }
+            if sharedHeader != oldValue {
+                host?.viewIfLoaded?.setNeedsLayout()
+            }
+        }
+    }
+
+    var scrollRange: CGFloat {
+        sharedHeader?.range ?? effectiveLayout.collapseRange
+    }
+
+    private var previousScrollRange: CGFloat?
     private var previousSize: CGSize = .zero
     private var previousTabBarHeight: CGFloat = 0
     private(set) var previousBoundsSize: CGSize = .zero
@@ -61,7 +85,7 @@ internal final class SPPageLayoutCoordinator {
                     // 延迟行高结算也可能缩短范围；保存新底部，避免下次缩放恢复过期位置。
                     host.store.clampPosition(
                         for: record.identifier,
-                        maximum: max(0, binding.maximumPosition - self.effectiveLayout.collapseRange)
+                        maximum: max(0, binding.maximumPosition - self.scrollRange)
                     )
                 }
                 host.vertical.align(record)
@@ -100,11 +124,19 @@ internal final class SPPageLayoutCoordinator {
         }
         // 页面铺满容器宽度并延伸至底边；安全区域由子页面的布局或自动滚动 inset 处理。
         let pageFrame = SPPageGeometry.viewport(size: host.view.bounds.size, layout: l)
-        let sizeChanged = pageFrame.size != previousSize || l.tabBarHeight != previousTabBarHeight
+        let scrollRange = sharedHeader?.range ?? l.collapseRange
+        let scrollRangeChanged = previousScrollRange != scrollRange
+        previousScrollRange = scrollRange
+        var fullSize = pageFrame.size
+        if sharedHeader != nil, let outer = host.parent as? SPPageViewController {
+            // 父 Header 的逐帧移动会改变当前高度，但不应取消内层正在进行的手势或惯性。
+            fullSize.height = outer.pagingView.bounds.height - l.minimumHeaderHeight
+        }
+        let sizeChanged = fullSize != previousSize || l.tabBarHeight != previousTabBarHeight
         if sizeChanged {
             host.selection.cancelPaging()
             host.vertical.stopAnimation()
-            previousSize = pageFrame.size
+            previousSize = fullSize
             previousTabBarHeight = l.tabBarHeight
         }
         let wasSuppressing = host.selection.suppressPaging
@@ -125,21 +157,21 @@ internal final class SPPageLayoutCoordinator {
             // UIKit 也会在回顶动画中请求常规布局。离屏页等到再次进入视口才跟随 Header，
             // 尺寸、安全区折叠范围及页面物理顺序变化仍在本次布局处理。
             let frame = record.controller.view.frame
-            guard sizeChanged || rangeChanged || index == host.selectedIndex ||
+            guard sizeChanged || scrollRangeChanged || rangeChanged || index == host.selectedIndex ||
                 frame.intersects(host.pagingView.bounds) || frame.minX != physicalIndex(index) * pageFrame.width else {
                 // 业务请求的内部布局仍在当前防重入范围内结算，保留页面已有的 frame 和 inset。
                 record.controller.view.layoutIfNeeded()
                 continue
             }
             layoutPage(record, at: index, layout: l)
-            if rangeChanged || sizeChanged {
+            if rangeChanged || scrollRangeChanged || sizeChanged {
                 host.vertical.align(record)
                 // inset 与定位会触发 UITableView 的行高结算；完成布局后再恢复契约中的内容位移。
                 record.binding?.scrollView.setNeedsLayout()
                 record.binding?.scrollView.layoutIfNeeded()
                 if sizeChanged, let binding = record.binding {
                     // 放大视口可能缩短可滚动范围；同步保存位置，避免切页后恢复到旧底部以外。
-                    host.store.clampPosition(for: id, maximum: max(0, binding.maximumPosition - l.collapseRange))
+                    host.store.clampPosition(for: id, maximum: max(0, binding.maximumPosition - scrollRange))
                 }
                 host.vertical.align(record)
             }
@@ -167,7 +199,7 @@ internal final class SPPageLayoutCoordinator {
         host.vertical.updateCollapseRange(range, preservingCollapsed: wasCollapsed)
         previousCollapseRange = range
         for record in host.records.values {
-            record.binding?.setRange(range)
+            record.binding?.setRange(sharedHeader?.range ?? range)
             host.vertical.align(record)
         }
         host.view.setNeedsLayout()
@@ -239,6 +271,10 @@ internal final class SPPageLayoutCoordinator {
             return
         }
         let inset = max(0, layout.collapseRange - host.vertical.collapseOffset)
+        if let child = record.controller as? SPPageViewController {
+            child.pageLayout.sharedHeader = record.isPreparingBinding || record.nestedPager == nil ? nil :
+                SharedHeader(range: layout.collapseRange, offset: host.vertical.collapseOffset)
+        }
         let updates = {
             record.controller.view.frame = SPPageGeometry.pageFrame(
                 physicalIndex: self.physicalIndex(index),
@@ -250,8 +286,8 @@ internal final class SPPageLayoutCoordinator {
         }
         if let binding = record.binding {
             binding.layoutPage(
-                range: layout.collapseRange,
-                collapse: host.vertical.collapseOffset,
+                range: sharedHeader?.range ?? layout.collapseRange,
+                collapse: sharedHeader?.offset ?? host.vertical.collapseOffset,
                 root: record.controller.view,
                 topOcclusion: layout.tabBarHeight,
                 updates: updates

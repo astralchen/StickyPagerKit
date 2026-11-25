@@ -57,6 +57,10 @@ internal final class SPPageSelectionCoordinator {
         guard let host else {
             return nil
         }
+        if let restored = host.store.pendingReadingState,
+           let index = snapshot.index(of: restored.selected) {
+            return index
+        }
         let oldIndex = host.selectedIndex
         let oldID = oldIndex.flatMap { host.identifiers.indices.contains($0) ? host.identifiers[$0] : nil }
         return SPScrollGeometry.selectedIndex(oldID: oldID, oldIndex: oldIndex, identifiers: snapshot.identifiers)
@@ -129,14 +133,28 @@ internal final class SPPageSelectionCoordinator {
         }
     }
 
+    var hidesScrollIndicators: Bool {
+        guard let host else {
+            return false
+        }
+        if isPaging && host.scrollIndicatorVisibilityPolicy == .hideDuringPaging {
+            return true
+        }
+        guard host.pageLayout.sharedHeader != nil,
+              let outer = host.parent as? SPPageViewController else {
+            return false
+        }
+        return outer.selection.isPaging && outer.scrollIndicatorVisibilityPolicy == .hideDuringPaging
+    }
+
     func updateScrollIndicatorVisibility() {
         guard let host else {
             return
         }
         for record in host.records.values {
             // 显隐写入可触发业务回调并改变策略，后续页面必须读取最新状态。
-            record.binding?.indicatorsHiddenForPaging = isPaging && host
-                .scrollIndicatorVisibilityPolicy == .hideDuringPaging
+            record.binding?.indicatorsHiddenForPaging = hidesScrollIndicators
+            record.nestedPager?.selection.updateScrollIndicatorVisibility()
         }
     }
 
@@ -198,6 +216,7 @@ internal final class SPPageSelectionCoordinator {
         host.vertical.stopAnimation()
         let oldIndex = host.selectedIndex
         let oldID = oldIndex.flatMap { host.identifiers.indices.contains($0) ? host.identifiers[$0] : nil }
+        let restored = newIDs.isEmpty ? nil : host.store.pendingReadingState
         let next = nextIndex(in: snapshot)
         let nextID = next.map { newIDs[$0] }
         if oldID != nextID, let old = host.currentRecord {
@@ -207,6 +226,10 @@ internal final class SPPageSelectionCoordinator {
             host.removeRecord(id)
         }
         host.store.apply(snapshot)
+        if let restored {
+            host.store.pendingReadingState = nil
+            host.store.restorePositions(restored)
+        }
         host.commitSelection(next)
         host.storedTabBar.setItems(host.items)
         if let next, let record = host.loadPage(next) {
@@ -558,6 +581,10 @@ internal final class SPPageSelectionCoordinator {
         // 手势开始、候选页建立及候选页变化共用一次交接。
         isPaging = true
         host.vertical.stopAnimation(settlingTopBounce: true)
+        if let nested = host.currentRecord?.nestedPager {
+            nested.vertical.stopAnimation(settlingTopBounce: true)
+            nested.currentRecord?.binding?.stopDeceleration()
+        }
         host.currentRecord?.binding?.stopDeceleration()
     }
 

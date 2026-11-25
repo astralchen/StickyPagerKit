@@ -64,12 +64,12 @@ internal final class SPVerticalScrollCoordinator {
         let scroll: UIScrollView?
         switch record.scrollViewSelection.mode {
         case .automatic:
-            scroll = SPScrollViewDiscovery.find(in: root)
+            scroll = record.controller is SPPageViewController ? nil : SPScrollViewDiscovery.find(in: root)
         case .unbound:
             scroll = nil
         case .explicit:
             scroll = record.scrollViewSelection.scrollView.flatMap {
-                $0 === root || $0.isDescendant(of: root) ? $0 : nil
+                record.owns($0) ? $0 : nil
             }
         }
         if scroll === record.binding?.scrollView {
@@ -117,13 +117,15 @@ internal final class SPVerticalScrollCoordinator {
                 self.align(record)
                 return
             }
+            guard self.canDriveSharedHeader else {
+                return
+            }
             self.stopAnimation(preservingTopBounce: true)
             self.host?.topBounce.coordinate(binding)
             self.consume(binding, for: record)
         }
-        record.binding?.indicatorsHiddenForPaging = host.selection.isPaging && host
-            .scrollIndicatorVisibilityPolicy == .hideDuringPaging
-        record.binding?.setRange(host.pageLayout.effectiveLayout.collapseRange)
+        record.binding?.indicatorsHiddenForPaging = host.selection.hidesScrollIndicators
+        record.binding?.setRange(host.pageLayout.scrollRange)
         guard !record.needsBinding, host.records[record.identifier] === record else {
             return
         }
@@ -139,15 +141,30 @@ internal final class SPVerticalScrollCoordinator {
         guard let host else {
             return
         }
+        if let nested = record?.nestedPager {
+            nested.vertical.align(nested.currentRecord)
+            return
+        }
         guard let record, let binding = record.binding else {
             return
         }
         let position = SPScrollGeometry.position(
-            collapse: collapseOffset,
+            collapse: host.pageLayout.sharedHeader?.offset ?? collapseOffset,
             content: host.store.position(for: record.identifier) ?? 0,
-            range: host.pageLayout.effectiveLayout.collapseRange
+            range: host.pageLayout.scrollRange
         )
         binding.setPosition(min(binding.maximumPosition, position))
+    }
+
+    private var canDriveSharedHeader: Bool {
+        guard let host, host.pageLayout.sharedHeader != nil else {
+            return true
+        }
+        guard let outer = host.parent as? SPPageViewController else {
+            return false
+        }
+        return outer.currentRecord?.nestedPager === host && !outer.selection.isPaging &&
+            !outer.pageLayout.isLayingOutPages && !outer.pageLayout.isTransitioningSize
     }
 
     func consume(_ binding: SPScrollBinding, for record: SPPageRecord) {
@@ -158,10 +175,24 @@ internal final class SPVerticalScrollCoordinator {
               host.records[record.identifier] === record else {
             return
         }
-        let range = host.pageLayout.effectiveLayout.collapseRange
-        collapseOffset = SPScrollGeometry.collapse(binding.position, range: range)
+        guard canDriveSharedHeader else {
+            return
+        }
+        let range = host.pageLayout.scrollRange
         host.store.setPosition(SPScrollGeometry.content(binding.position, range: range), for: record.identifier)
-        publishHeader(currentPageOnly: true)
+        applyCollapse(SPScrollGeometry.collapse(binding.position, range: range), in: host)
+    }
+
+    private func applyCollapse(_ offset: CGFloat, in host: SPPageViewController) {
+        if let shared = host.pageLayout.sharedHeader, let outer = host.parent as? SPPageViewController {
+            if shared.offset != offset {
+                outer.vertical.collapseOffset = offset
+                outer.vertical.publishHeader(currentPageOnly: true)
+            }
+        } else {
+            collapseOffset = offset
+            publishHeader(currentPageOnly: true)
+        }
     }
 
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
@@ -171,6 +202,14 @@ internal final class SPVerticalScrollCoordinator {
         guard let pan = gestureRecognizer as? UIPanGestureRecognizer, let record = host.currentRecord,
               host.selection.transitionTarget == nil else {
             return false
+        }
+        if let nested = record.nestedPager {
+            if gestureRecognizer === plainPagePan || nested.selection.isPaging {
+                return false
+            }
+            if nested.currentRecord != nil {
+                return nested.vertical.gestureRecognizerShouldBegin(gestureRecognizer)
+            }
         }
         if record.binding?.scrollView.isScrollEnabled == false {
             return false
@@ -182,7 +221,7 @@ internal final class SPVerticalScrollCoordinator {
             (record.binding != nil || record.scrollViewSelection.mode != .automatic) {
             return false
         }
-        if record.binding == nil && host.pageLayout.effectiveLayout.collapseRange <= 0,
+        if record.binding == nil && host.pageLayout.scrollRange <= 0,
            host.effectiveTopBounceBehavior != .container {
             return false
         }
@@ -226,6 +265,13 @@ internal final class SPVerticalScrollCoordinator {
         guard let record = host.currentRecord, host.selection.transitionTarget == nil else {
             return
         }
+        if let nested = record.nestedPager, nested.currentRecord != nil {
+            nested.vertical.handleHeaderPan(pan)
+            return
+        }
+        guard canDriveSharedHeader else {
+            return
+        }
         let binding = record.binding
         // 业务禁用列表滚动时暂停整次纵向联动；保留布局及切页使用的程序化协调。
         guard binding?.scrollView.isScrollEnabled != false else {
@@ -249,13 +295,13 @@ internal final class SPVerticalScrollCoordinator {
             guard dragPan === pan, dragRecord === record, dragBinding === binding else {
                 return
             }
-            dragStart = binding?.position ?? collapseOffset
+            dragStart = binding?.position ?? host.pageLayout.sharedHeader?.offset ?? collapseOffset
             host.topBounce.beginHeader(pan, position: dragStart)
             dragStart -= host.topBounce.rawDistance
         case .changed:
             let translation = pan.translation(in: host.view).y
             let raw = dragStart - translation
-            let maximum = binding?.maximumPosition ?? host.pageLayout.effectiveLayout.collapseRange
+            let maximum = binding?.maximumPosition ?? host.pageLayout.scrollRange
             let bound = min(max(0, raw), maximum)
             // 丢弃越界距离并同步手势基准，反向拖动立即生效，不积累边界外的空行程。
             if !host.topBounce.updateHeader(raw: raw) {
@@ -272,8 +318,7 @@ internal final class SPVerticalScrollCoordinator {
                 consume(binding, for: record)
             } else {
                 // 普通页面只消耗 Header 范围，不生成内容位移或越界回弹。
-                collapseOffset = bound
-                publishHeader(currentPageOnly: true)
+                applyCollapse(bound, in: host)
             }
         case .ended:
             dragRecord = nil; dragBinding = nil; dragPan = nil
@@ -314,21 +359,21 @@ internal final class SPVerticalScrollCoordinator {
         guard let host else {
             return
         }
-        guard let record = host.currentRecord, host.selection.transitionTarget == nil else {
+        guard let record = host.currentRecord, host.selection.transitionTarget == nil, canDriveSharedHeader else {
             stopAnimation(); return
         }
         let dt = min(1.0 / 30, max(1.0 / 240, link.targetTimestamp - link.timestamp))
         guard let binding = record.binding else {
             animationVelocity *= pow(UIScrollView.DecelerationRate.normal.rawValue, dt * 1000)
-            let raw = collapseOffset + animationVelocity * dt
-            collapseOffset = SPScrollGeometry.collapse(raw, range: host.pageLayout.effectiveLayout.collapseRange)
-            publishHeader(currentPageOnly: true)
+            let range = host.pageLayout.scrollRange
+            let raw = (host.pageLayout.sharedHeader?.offset ?? collapseOffset) + animationVelocity * dt
+            let offset = SPScrollGeometry.collapse(raw, range: range)
+            applyCollapse(offset, in: host)
             if raw < 0, host.topBounce.absorbHeaderInertia(overshoot: -raw, velocity: -animationVelocity) {
                 stopAnimation(preservingTopBounce: true)
                 return
             }
-            if abs(animationVelocity) < 2 || collapseOffset <= 0 || collapseOffset >= host.pageLayout.effectiveLayout
-                .collapseRange {
+            if abs(animationVelocity) < 2 || offset <= 0 || offset >= range {
                 stopAnimation()
             }
             return

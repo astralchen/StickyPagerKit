@@ -258,6 +258,12 @@ final class CompositionalGestureTests: XCTestCase {
             collection.swipeDown()
         }
         XCTAssertTrue((status.value as? String)?.contains("progress=0.00") == true)
+        // Header 展开后容器的弹性回位仍可能进行中；验证回位结束时的窗口坐标。
+        let settled = NSPredicate { [self] _, _ in abs(collection.frame.minY - initialY) <= 1 }
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: settled, object: nil)], timeout: 5),
+            .completed
+        )
         XCTAssertEqual(collection.frame.minY, initialY, accuracy: 1)
     }
 

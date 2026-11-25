@@ -773,6 +773,18 @@ func pageViewController(
 
 自动模式下没有发现滚动视图的普通页面继续保留共享 Header 状态，并支持在内容区、Header 和标签栏上下拖动以折叠或展开 Header，不额外包装滚动容器。默认 `.container` 允许在 Header 完全展开后继续下拉，使容器整体回弹。选择 `.page` 时，普通页面的纵向位移限于 Header 折叠范围，惯性在边界停止。内容区的按钮、输入控件和独立手势区域优先处理自身操作。异步创建滚动视图并重新发现后，自动恢复由列表驱动的联动。
 
+### 双层分页共用外层 Header
+
+在外层数据源的 `pageViewController(_:viewControllerAt:)` 直接返回另一个 `SPPageViewController`。外层设置 Header，内层配置自己的标签和页面，让 `headerView`、`headerViewController` 保持为 `nil`。外层对这一页使用默认的 `.automatic`。复杂内页需要显式选择主要列表时，在**内层**设置绑定；外层会忽略跨层的显式列表请求。两层分别配置数据源，各自维护选中索引。
+
+- 向上拖动内页列表时，先折叠外层 Header，超过折叠范围的位移继续滚动正文。向下拖动时先返回正文顶部，再展开 Header。两排标签依次停在 Header 下方。
+- 切换内层标签保留外层折叠进度，每个内页按稳定标识保存正文位置。短列表和空列表同样可以把 Header 推到吸顶位置。整个内层容器因缓存上限被重建时，仍按两层页面标识恢复选中内页和阅读位置。
+- 从内页正文横滑时，内层在该方向有相邻页就优先翻页。到达内层首尾后，下一次向外拖动可切换外层页面。左右方向随 RTL 布局改变。
+- 下拉越过顶部时使用当前内页的回弹策略。`.container` 带动外层 Header、两排标签和正文一起回弹，带原生下拉刷新的列表可使用 `.page`。
+- 在外层为这页指定 `.unbound` 可让内层独立滚动。本文覆盖一个可折叠 Header 与两级分页；两层各自配置可折叠 Header 的连续交接不在此范围内。
+
+Demo 首页的「双层分页演示」提供长、短、空列表和相邻外页。完整接入见 [NestedDemoPager.swift](Examples/StickyPagerDemo/StickyPagerDemo/NestedDemoPager.swift)。
+
 ### 顶部下拉回弹
 
 `SPPageViewController.topBounceBehavior` 控制顶部越界由谁呈现，`.container` 是默认策略。`.container` 让 Header、标签栏和页面一起向下平移，Header 高度不变；顶部露出容器背景，导航栏及系统 Tab Bar 不随之移动。正常布局、折叠进度和页面历史不保存临时回弹距离。
@@ -1019,4 +1031,4 @@ python3 Scripts/run_external_rotation.py \
 - `Scripts`：可复现验证和结果汇总脚本。
 - `Validation`：验证记录与本地产物。
 
-当前首版不包含网络、登录、个人资料模型、嵌套多级分页或 Header 自动测高。Header 高度由接入方显式提供。iOS 15 实际运行、真机、VoiceOver 全流程与性能基准需在相应环境独立验证。
+当前首版不包含网络、登录、个人资料模型、任意深度的多级分页或 Header 自动测高。Header 高度由接入方显式提供。iOS 15 实际运行、真机、VoiceOver 全流程与性能基准需在相应环境独立验证。

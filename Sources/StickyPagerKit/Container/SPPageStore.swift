@@ -37,6 +37,29 @@ internal struct SPPageSnapshot {
 internal final class SPPageStore {
     private(set) var snapshot = SPPageSnapshot.empty
     private(set) var records: [AnyHashable: SPPageRecord] = [:]
+    struct ReadingState {
+        let selected: AnyHashable
+        let positions: [AnyHashable: CGFloat]
+    }
+
+    // 只保存标识与位移，淘汰整个内层容器时不保留控制器、视图或绑定。
+    var nestedReadingStates: [AnyHashable: ReadingState] = [:]
+    var pendingReadingState: ReadingState?
+
+    func readingState(selectedIndex: Int?) -> ReadingState? {
+        guard let selectedIndex,
+              snapshot.identifiers.indices.contains(selectedIndex) else {
+            return pendingReadingState
+        }
+        return ReadingState(selected: snapshot.identifiers[selectedIndex], positions: positions)
+    }
+
+    func restorePositions(_ state: ReadingState) {
+        for (id, position) in state.positions where snapshot.index(of: id) != nil {
+            positions[id] = position
+        }
+    }
+
     private var positions: [AnyHashable: CGFloat] = [:]
     private var bindingSelections: [AnyHashable: SPScrollViewBindingSelection] = [:]
     private var topBounceOverrides: [AnyHashable: SPTopBounceBehavior] = [:]
@@ -44,6 +67,7 @@ internal final class SPPageStore {
 
     func apply(_ snapshot: SPPageSnapshot) {
         positions = positions.filter { snapshot.index(of: $0.key) != nil }
+        nestedReadingStates = nestedReadingStates.filter { snapshot.index(of: $0.key) != nil }
         bindingSelections = bindingSelections.filter { snapshot.index(of: $0.key) != nil }
         topBounceOverrides = topBounceOverrides.filter { snapshot.index(of: $0.key) != nil }
         self.snapshot = snapshot

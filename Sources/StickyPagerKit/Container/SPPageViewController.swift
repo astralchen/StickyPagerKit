@@ -102,7 +102,11 @@ open class SPPageViewController: UIViewController, UIScrollViewDelegate, UIGestu
     }
 
     internal var isRTL: Bool {
-        view.effectiveUserInterfaceLayoutDirection == .rightToLeft
+        if view.semanticContentAttribute == .unspecified, pageLayout.sharedHeader != nil,
+           let outer = parent as? SPPageViewController {
+            return outer.isRTL
+        }
+        return view.effectiveUserInterfaceLayoutDirection == .rightToLeft
     }
 
     open override var shouldAutomaticallyForwardAppearanceMethods: Bool {
@@ -249,8 +253,7 @@ open class SPPageViewController: UIViewController, UIScrollViewDelegate, UIGestu
             // 新页面已在首次绑定前应用请求；不能再覆盖加载回调中更新的选择。
             return
         }
-        if case let .explicit(scroll) = selection,
-           scroll !== record.controller.view, !scroll.isDescendant(of: record.controller.view) {
+        if case let .explicit(scroll) = selection, !record.owns(scroll) {
             return
         }
         let stored = SPScrollViewBindingSelection(selection)
@@ -261,6 +264,10 @@ open class SPPageViewController: UIViewController, UIScrollViewDelegate, UIGestu
             vertical.stopAnimation()
         }
         vertical.bind(record)
+        if record.controller is SPPageViewController {
+            pageLayout.layoutPage(record)
+            vertical.align(record)
+        }
     }
 
     /// 页面异步创建或替换视图后调用。不改变绑定选择；显式列表失效时保持未绑定。
@@ -304,6 +311,7 @@ open class SPPageViewController: UIViewController, UIScrollViewDelegate, UIGestu
         storedHeaderController = newController
         if isViewLoaded {
             mountHeader(); pageLayout.updateLayoutConfiguration()
+            (parent as? SPPageViewController)?.viewIfLoaded?.setNeedsLayout()
         }
     }
 
@@ -375,8 +383,7 @@ open class SPPageViewController: UIViewController, UIScrollViewDelegate, UIGestu
         }
         // viewDidLoad 等加载回调中的选择更新比外层初始请求更新，不可被覆盖。
         if let selection = initialBindingSelection, store.bindingSelection(for: id) === selectionBeforeLoading {
-            if case let .explicit(scroll) = selection,
-               scroll !== controller.view, !scroll.isDescendant(of: controller.view) {
+            if case let .explicit(scroll) = selection, !record.owns(scroll) {
                 // 非页面视图不改变原配置。
             } else {
                 store.setBindingSelection(SPScrollViewBindingSelection(selection), for: id)
@@ -398,17 +405,39 @@ open class SPPageViewController: UIViewController, UIScrollViewDelegate, UIGestu
             let proposed = dataSource?
                 .pageViewController(self, scrollViewBindingFor: controller, at: bindingIndex) ?? .automatic
             // 数据源回调允许业务显式设置选择，回调返回值不能覆盖更新后的运行时意图。
-            record.scrollViewSelection = store.bindingSelection(for: id) ?? SPScrollViewBindingSelection(proposed)
+            let selection: SPScrollViewBinding
+            if controller is SPPageViewController, case .explicit = proposed {
+                selection = .automatic
+            } else {
+                selection = proposed
+            }
+            record.scrollViewSelection = store.bindingSelection(for: id) ?? SPScrollViewBindingSelection(selection)
         }
         guard records[id] === record else {
             return nil
         }
         record.isPreparingBinding = false
+        if let child = record.nestedPager, let state = store.nestedReadingStates.removeValue(forKey: id) {
+            if child.identifiers.isEmpty {
+                child.store.pendingReadingState = state
+            } else {
+                child.store.restorePositions(state)
+                if let index = child.store.snapshot.index(of: state.selected) {
+                    child.setSelectedIndex(index, animated: false)
+                }
+            }
+        }
+        guard records[id] === record else {
+            return nil
+        }
         vertical.bind(record)
         // 首次绑定后同步页面位移和滚动 inset；根视图与标签栏顶部对齐，内容避让标签栏。
         pageLayout.layoutPage(record)
         guard records[id] === record, identifiers.contains(id) else {
             return nil
+        }
+        if let child = record.nestedPager {
+            child.vertical.align(child.currentRecord)
         }
         mounted = true
         return record
@@ -417,6 +446,9 @@ open class SPPageViewController: UIViewController, UIScrollViewDelegate, UIGestu
     internal func removeRecord(_ id: AnyHashable) {
         guard let record = store.remove(id) else {
             return
+        }
+        if let nested = record.nestedPager {
+            store.nestedReadingStates[id] = nested.store.readingState(selectedIndex: nested.selectedIndex)
         }
         // 内容位置由当前页的 consume 记录；后台页的临时对齐不覆盖历史位置。
         record.binding?.detach()
@@ -427,6 +459,7 @@ open class SPPageViewController: UIViewController, UIScrollViewDelegate, UIGestu
         record.controller.willMove(toParent: nil)
         record.controller.view.removeFromSuperview()
         record.controller.removeFromParent()
+        (record.controller as? SPPageViewController)?.pageLayout.sharedHeader = nil
         record.safeArea.detach()
     }
 
@@ -463,7 +496,11 @@ open class SPPageViewController: UIViewController, UIScrollViewDelegate, UIGestu
     }
 
     internal func commitSelection(_ index: Int?) {
+        let hadNestedPager = currentRecord?.nestedPager != nil
         selectedIndex = index
+        if hadNestedPager || currentRecord?.nestedPager != nil {
+            topBounce.applyPresentation()
+        }
     }
 
     open override func viewWillTransition(
