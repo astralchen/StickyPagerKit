@@ -10,6 +10,7 @@ internal final class SPPageLayoutCoordinator {
 
     /// 外层通过移动内层根视图承担未折叠距离，内层列表只叠加已折叠的 inset。
     struct SharedHeader: Equatable {
+        let recordID: ObjectIdentifier
         let range: CGFloat
         let offset: CGFloat
     }
@@ -274,7 +275,11 @@ internal final class SPPageLayoutCoordinator {
         let inset = max(0, layout.collapseRange - host.vertical.collapseOffset)
         if let child = record.controller as? SPPageViewController {
             child.pageLayout.sharedHeader = record.isPreparingBinding || record.nestedPager == nil ? nil :
-                SharedHeader(range: layout.collapseRange, offset: host.vertical.collapseOffset)
+                SharedHeader(
+                    recordID: ObjectIdentifier(record),
+                    range: layout.collapseRange,
+                    offset: host.vertical.collapseOffset
+                )
         }
         let updates = {
             record.controller.view.frame = SPPageGeometry.pageFrame(

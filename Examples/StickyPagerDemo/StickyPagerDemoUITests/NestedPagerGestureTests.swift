@@ -120,25 +120,49 @@ final class NestedPagerGestureTests: XCTestCase {
         XCTAssertTrue(app.buttons["长列表"].waitForExistence(timeout: 8))
         XCTAssertEqual(app.buttons["专题"].frame.midX > app.buttons["其他"].frame.midX, rtl)
         XCTAssertEqual(app.buttons["长列表"].frame.midX > app.buttons["短列表"].frame.midX, rtl)
-        for title in ["长列表", "短列表", "空列表", "其他"] {
+        let window = app.windows.firstMatch
+        let frame = window.frame
+        print("双层横滑窗口 \(frame.size)，RTL=\(rtl)")
+
+        func selectedViewport(_ title: String) -> CGRect {
+            let tab = app.buttons[title]
             let page = app.tables["nested." + title]
-            XCTAssertTrue(page.waitForExistence(timeout: 6))
-            XCTAssertTrue(page.isHittable)
-            if title != "其他" {
-                if rtl {
-                    page.swipeRight()
-                } else {
-                    page.swipeLeft()
+            let committed = NSPredicate { _, _ in
+                guard tab.exists, tab.isSelected, page.exists else {
+                    return false
                 }
+                let visible = page.frame.intersection(frame)
+                return visible.width >= frame.width - 1 && visible.height > 0
             }
+            XCTAssertEqual(
+                XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: committed, object: nil)], timeout: 6),
+                .completed,
+                "等待「\(title)」标签选中且列表完整进入窗口时超时，列表 \(page.frame)，窗口 \(frame)"
+            )
+            return page.frame.intersection(frame)
         }
-        let other = app.tables["nested.其他"]
-        if rtl {
-            other.swipeLeft()
-        } else {
-            other.swipeRight()
+
+        func turnPage(_ viewport: CGRect, towardsRight: Bool) {
+            // 按窗口内的可见页宽跨过中点，避免短甩依赖松手速度。
+            let origin = window.coordinate(withNormalizedOffset: .zero)
+            let y = viewport.minY - frame.minY + viewport.height * 0.65
+            let left = origin.withOffset(CGVector(dx: viewport.minX - frame.minX + viewport.width * 0.15, dy: y))
+            let right = origin.withOffset(CGVector(dx: viewport.maxX - frame.minX - viewport.width * 0.15, dy: y))
+            (towardsRight ? left : right).press(
+                forDuration: 0.05,
+                thenDragTo: towardsRight ? right : left,
+                withVelocity: .slow,
+                thenHoldForDuration: 0.2
+            )
         }
-        XCTAssertTrue(app.tables["nested.空列表"].isHittable)
-        XCTAssertTrue(app.buttons["空列表"].isSelected)
+
+        for title in ["长列表", "短列表", "空列表"] {
+            let viewport = selectedViewport(title)
+            XCTAssertTrue(app.buttons["专题"].isSelected)
+            turnPage(viewport, towardsRight: rtl)
+        }
+        turnPage(selectedViewport("其他"), towardsRight: !rtl)
+        _ = selectedViewport("空列表")
+        XCTAssertTrue(app.buttons["专题"].isSelected)
     }
 }

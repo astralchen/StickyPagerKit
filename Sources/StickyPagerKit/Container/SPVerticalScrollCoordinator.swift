@@ -16,6 +16,7 @@ internal final class SPVerticalScrollCoordinator {
     private weak var dragRecord: SPPageRecord?
     private weak var dragBinding: SPScrollBinding?
     private weak var dragPan: UIPanGestureRecognizer?
+    private weak var forwardingCoordinator: SPVerticalScrollCoordinator?
     private var dragStart: CGFloat = 0
     private var animationVelocity: CGFloat = 0
     private let displayTarget = SPDisplayLinkTarget()
@@ -258,7 +259,7 @@ internal final class SPVerticalScrollCoordinator {
         return gestureRecognizer === tabPan && otherGestureRecognizer.view?.isDescendant(of: host.storedTabBar) == true
     }
 
-    func handleHeaderPan(_ pan: UIPanGestureRecognizer) {
+    func handleHeaderPan(_ pan: UIPanGestureRecognizer, forwardedBy source: SPVerticalScrollCoordinator? = nil) {
         guard let host else {
             return
         }
@@ -266,7 +267,7 @@ internal final class SPVerticalScrollCoordinator {
             return
         }
         if let nested = record.nestedPager, nested.currentRecord != nil {
-            nested.vertical.handleHeaderPan(pan)
+            nested.vertical.handleHeaderPan(pan, forwardedBy: self)
             return
         }
         guard canDriveSharedHeader else {
@@ -289,6 +290,7 @@ internal final class SPVerticalScrollCoordinator {
         switch pan.state {
         case .began:
             stopAnimation(preservingTopBounce: true)
+            forwardingCoordinator = source
             dragRecord = record; dragBinding = binding; dragPan = pan
             // 先登记交互，让停止原生减速时的同步业务回调也能取消本次拖动。
             binding?.stopDeceleration()
@@ -345,6 +347,11 @@ internal final class SPVerticalScrollCoordinator {
     }
 
     func stopAnimation(preservingTopBounce: Bool = false, settlingTopBounce: Bool = false) {
+        // 外层只取消由自己转交的手势及后续惯性，内层自行发起的交互沿用自身生命周期。
+        forwardingCoordinator = nil
+        if let nested = host?.currentRecord?.nestedPager?.vertical, nested.forwardingCoordinator === self {
+            nested.stopAnimation(preservingTopBounce: preservingTopBounce, settlingTopBounce: settlingTopBounce)
+        }
         if settlingTopBounce {
             host?.topBounce.settleForPaging()
         } else if !preservingTopBounce {

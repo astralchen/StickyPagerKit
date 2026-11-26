@@ -26,6 +26,15 @@ internal final class SPPageRecord {
         return scroll === root || scroll.isDescendant(of: root)
     }
 
+    func detachSharedHeader() {
+        // 旧容器的主线程清理可能延后，新挂载建立的共享状态属于另一条页面记录。
+        guard let child = controller as? SPPageViewController,
+              child.pageLayout.sharedHeader?.recordID == ObjectIdentifier(self) else {
+            return
+        }
+        child.pageLayout.sharedHeader = nil
+    }
+
     var access: UInt = 0
     init(identifier: AnyHashable, controller: UIViewController) {
         self.identifier = identifier

@@ -226,6 +226,7 @@ open class SPPageViewController: UIViewController, UIScrollViewDelegate, UIGestu
         spPerformMainActorCleanup { [store, verticalStorage] in
             verticalStorage?.stopAnimation()
             for record in store.records.values {
+                record.detachSharedHeader()
                 record.binding?.detach()
                 record.safeArea.detach()
             }
@@ -433,7 +434,9 @@ open class SPPageViewController: UIViewController, UIScrollViewDelegate, UIGestu
             return nil
         }
         record.isPreparingBinding = false
-        if let child = record.nestedPager, let state = store.nestedReadingStates.removeValue(forKey: id) {
+        // 同一实例可能在独立使用期间切页或滚动，只有重建的内层需要回放旧快照。
+        if let child = record.nestedPager, let state = store.nestedReadingStates.removeValue(forKey: id),
+           state.source !== child.store {
             if child.identifiers.isEmpty {
                 child.store.pendingReadingState = state
             } else {
@@ -476,7 +479,7 @@ open class SPPageViewController: UIViewController, UIScrollViewDelegate, UIGestu
         record.controller.view.removeFromSuperview()
         pagingView.removeEmptyPagesViewport()
         record.controller.removeFromParent()
-        (record.controller as? SPPageViewController)?.pageLayout.sharedHeader = nil
+        record.detachSharedHeader()
         record.safeArea.detach()
     }
 

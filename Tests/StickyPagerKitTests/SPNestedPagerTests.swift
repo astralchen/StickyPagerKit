@@ -50,6 +50,8 @@ final class SPNestedPagerTests: XCTestCase {
         inner.maximumCachedPageCount = 1
         XCTAssertNil(nestedChild.parent)
         XCTAssertNil(innerViewport.superview)
+        inner.maximumCachedPageCount = 3
+        inner.setSelectedIndex(2, animated: false)
 
         navigation.popViewController(animated: false)
         let deadline = Date(timeIntervalSinceNow: 2)
@@ -63,6 +65,88 @@ final class SPNestedPagerTests: XCTestCase {
         outer.setSelectedIndex(0, animated: false)
         XCTAssertTrue(inner.parent === outer)
         XCTAssertTrue(cached.view.superview?.superview === inner.pagingView)
+        XCTAssertEqual(inner.selectedIndex, 2, "回挂同一实例应保留独立使用时选中的页面")
+        inner.setSelectedIndex(0, animated: false)
+        XCTAssertEqual(scroll.contentOffset.y + scroll.adjustedContentInset.top, 300, accuracy: 1)
+    }
+
+    func testRetainedPagerScrollsIndependentlyAfterOuterDeinit() throws {
+        let window = SPTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        let inner = SPPageViewController()
+        let leaves = NestedPages([UIViewController(), UIViewController()])
+        let scroll = UIScrollView()
+        scroll.contentSize = CGSize(width: 1, height: 2400)
+        leaves.pages[0].view = scroll
+        inner.dataSource = leaves
+        let pages = NestedPages([inner])
+        weak var released: SPPageViewController?
+        autoreleasepool {
+            let outer = SPPageViewController()
+            released = outer
+            outer.headerView = UIView()
+            outer.layout = SPPageLayout(headerHeight: 200)
+            outer.dataSource = pages
+            window.rootViewController = outer
+            window.showForTesting()
+            outer.reloadData()
+            inner.reloadData()
+            window.layoutIfNeeded()
+            XCTAssertGreaterThan(inner.pageLayout.scrollRange, 0)
+            window.closeForTesting()
+        }
+        defer { window.closeForTesting() }
+        let deadline = Date(timeIntervalSinceNow: 2)
+        while released != nil, Date() < deadline {
+            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.01))
+        }
+        guard released == nil else {
+            return XCTFail("验证独立滚动前，外层分页应已释放")
+        }
+        let navigation = UINavigationController(rootViewController: UIViewController())
+        window.rootViewController = navigation
+        window.showForTesting()
+        navigation.pushViewController(inner, animated: false)
+        window.layoutIfNeeded()
+        XCTAssertEqual(inner.pageLayout.scrollRange, 0)
+        scroll.contentOffset.y = 300 - scroll.adjustedContentInset.top
+        inner.setSelectedIndex(1, animated: false)
+        inner.setSelectedIndex(0, animated: false)
+        XCTAssertEqual(scroll.contentOffset.y + scroll.adjustedContentInset.top, 300, accuracy: 1)
+    }
+
+    func testOuterReloadCancelsForwardedHeaderDrag() throws {
+        let window = SPTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        let outer = SPPageViewController()
+        let inner = SPPageViewController()
+        let pages = NestedPages([inner])
+        let leaves = NestedPages([UIViewController()])
+        let scroll = UIScrollView()
+        scroll.contentSize = CGSize(width: 1, height: 2400)
+        leaves.pages[0].view = scroll
+        inner.dataSource = leaves
+        outer.dataSource = pages
+        outer.headerView = UIView()
+        outer.layout = SPPageLayout(headerHeight: 200)
+        window.rootViewController = outer
+        window.showForTesting()
+        defer { window.closeForTesting() }
+        outer.reloadData()
+        inner.reloadData()
+        window.layoutIfNeeded()
+        let binding = try XCTUnwrap(inner.currentRecord?.binding)
+        let pan = FixturePan()
+        pan.send(to: outer, state: .began)
+        pan.send(to: outer, state: .changed, y: -40)
+        XCTAssertEqual(outer.collapseOffset, 40, accuracy: 1)
+        outer.reloadData()
+        pan.send(to: outer, state: .changed, y: -300)
+        XCTAssertEqual(outer.collapseOffset, 40, accuracy: 1)
+        XCTAssertEqual(binding.position, 40, accuracy: 1)
+        pan.send(to: outer, state: .ended, y: -300)
+        pan.send(to: outer, state: .began)
+        pan.send(to: outer, state: .changed, y: -20)
+        XCTAssertEqual(outer.collapseOffset, 60, accuracy: 1)
+        pan.send(to: outer, state: .cancelled)
     }
 
     func testRecreatedPagerRestoresSelectedLeafAndReadingPosition() throws {
@@ -113,6 +197,20 @@ final class SPNestedPagerTests: XCTestCase {
         outer.setScrollViewBinding(.automatic, forPageAt: 0)
         scroll.contentOffset.y = 20 - scroll.adjustedContentInset.top
         XCTAssertEqual(outer.collapseOffset, 20, accuracy: 0.5)
+
+        // 新容器在收到数据前再次被淘汰，独立加载和切页后的选择也应随同一实例回挂。
+        outer.setSelectedIndex(1, animated: false)
+        let delayed = SPPageViewController()
+        pages.pages[0] = delayed
+        outer.setSelectedIndex(0, animated: false)
+        outer.setSelectedIndex(1, animated: false)
+        let delayedPages = NestedPages([UIViewController(), UIViewController()])
+        delayed.dataSource = delayedPages
+        delayed.reloadData()
+        XCTAssertEqual(delayed.selectedIndex, 1)
+        delayed.setSelectedIndex(0, animated: false)
+        outer.setSelectedIndex(0, animated: false)
+        XCTAssertEqual(delayed.selectedIndex, 0)
     }
 
     func testSharedHeaderAndIndependentListPositions() throws {

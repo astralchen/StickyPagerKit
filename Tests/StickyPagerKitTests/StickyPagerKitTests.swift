@@ -4324,7 +4324,7 @@ private final class FixturePage: UIViewController {
     }
 }
 
-@MainActor private final class FixturePan: UIPanGestureRecognizer {
+@MainActor final class FixturePan: UIPanGestureRecognizer {
     private var testState: UIGestureRecognizer.State = .possible
     private var testTranslation: CGPoint = .zero
     var testVelocity = CGPoint(x: 0, y: -100)

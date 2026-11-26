@@ -6,6 +6,34 @@
 
 阶段导航：[SPTabBar P0～P4 契约与验收索引](SPTabBar-Contract-Acceptance.md)；[P5C2～P5C4 实验归档](Experiments/P5C2-P5C4/README.md)。历史节中的旧文件路径和当时提交状态保持原样，迁移后的文件位置见归档来源清单。
 
+## 2026-11-26 Duo 内层「空列表」横滑到外层「其他」
+
+首次 LTR 超时发生在 iOS 27.2 模拟器的展开内屏（669 × 951 pt）。XCTest 的原始事件在 0.20 秒内从 x = 434.5 拖到 234.5，行程约占页宽的 30%。失败时外层仍选中「专题」，内层仍选中「空列表」。原结果保留了输入和最后的页面层级，未记录 UIKit 当次的松手速度和目标偏移。[首次触摸事件和附件索引](Results/nested-review-demo-final/ltr-attachments/manifest.json) · [失败时的页面层级](Results/nested-review-demo-final/ltr-attachments/CB0A2419-5FC6-49FC-8EE5-EBA668C608B8.txt)
+
+同机同尺寸的临时探针逐次记录内外两层的识别器、滚动偏移、选中索引和 UIKit 松手目标。先点「空列表」再调用原来的 `swipeLeft()`，6 次均由外层接收并翻到「其他」。从同一页慢拖 200 pt 后停住，内层始终位于末页（x = 1338），外层移动 190 pt，松手速度为 0，UIKit 选择 x = 0，回到「专题」。将行程改为页宽的 72% 后，外层移动 471.67 pt，松手速度同为 0，目标改为 x = 669，提交「其他」。额外注入触摸合并的一轮也得到相同的短拖和长拖结果。旧的完整路径另一次在第一步「长列表」即超时，两批移动事件交给内层后结束，页面偏移保持为 0。[对照日志](Results/nested-edge-portrait-probe/xcodebuild.log) · [短拖松手目标](Results/nested-edge-portrait-probe/traces/edge-release-53262-541396.3510413751.txt) · [长拖松手目标](Results/nested-edge-portrait-probe/traces/edge-release-53262-541404.2951070418.txt) · [第一步超时轨迹](Results/nested-edge-portrait-probe/traces/edge-sequence-53559-1.txt)
+
+首次改为按页宽拖动后，LTR 连续 5 轮通过，RTL 前 2 轮通过。RTL 第 3 轮在首次触摸前查询整张长表的 `isHittable` 时，XCTest 报告无法计算激活点。该迭代的活动树没有记录列表 frame。最终用例等待目标标签已选中、列表横向完整进入窗口，再在该列表与窗口的交集内按可见页宽的 70% 拖动一次；反向拖回时核对外层「专题」和内层「空列表」。每步的超时仍为 6 秒。[中间轮次日志](Results/nested-edge-portrait-final/xcodebuild.log) · [RTL 活动树](Results/nested-edge-portrait-final/rtl-activities.json)
+
+移除临时探针后，Duo 展开内屏 669 × 951 pt 上 LTR **5/5**、RTL **5/5** 连续通过，共 40 次真实拖动。每轮均经过「长列表 → 短列表 → 空列表 → 其他 → 空列表」。XCTest 串行执行，0 失败、0 跳过，源码指纹一致，四类运行时诊断均为 0。[最终 Demo 摘要](Results/nested-edge-viewport-final/summary.json) · [窗口尺寸及每轮结果](Results/nested-edge-viewport-final/xcodebuild.log)
+
+iPhone 17 Pro（iOS 26.5 模拟器）独立 UIKit 宿主复跑了嵌套分页、分页仲裁、容器、视口、重入和顶部回弹的 213 项库测试，全部通过，0 跳过，四类运行时诊断均为 0。库实现和库测试的源码指纹一致，摘要中唯一的源码差异是验证期间调整的 Demo UI 测试文件。[库测试摘要](Results/nested-edge-library-final/summary.json)
+
+## 2026-11-26 嵌套分页复用、外层释放与拖动中重载
+
+在更改框架前，iPhone Duo（iOS 27.2）上的 5 项嵌套库测试中有 3 项失败。首次运行时 UIKit 仍短暂持有测试窗口原来的根控制器，随后将夹具调整为等到外层弱引用清空才验证独立使用。第二轮的 3 项失败均落在目标行为上。[首次日志](Results/nested-review-red-1/xcodebuild.log) · [修复前摘要](Results/nested-review-red-2/summary.json)
+
+| 操作 | 修复前实测 | 修复后的断言 |
+| --- | --- | --- |
+| 内层独立使用后回挂同一实例 | 选中索引从 2 退回 0，原页的 300 pt 阅读位置退回 0 | 保留索引 2，切回原页恢复 300 pt |
+| 外层直接释放，保留内层并推入导航栈 | 独立分页仍有 118 pt 的折叠范围，切页后 300 pt 阅读位置丢失 | 独立折叠范围为 0，切页往返保留 300 pt |
+| 外层 Header 拖到 40 pt 时用相同标识重载，继续原触摸 | Header 继续折叠至 118 pt，列表推进至 300 pt | 旧触摸结束时保持 40 pt，新拖动可继续至 60 pt |
+
+三处修复后，同一台 Duo 上的 5 项嵌套库测试全部通过。随后增加了延迟加载的内层在收到首份数据前再次被淘汰、独立切页后重新挂载的断言。最终源码在 iPhone 17 Pro 模拟器（iOS 26.5）上通过 213 项库测试，0 失败、0 跳过，覆盖嵌套分页、容器、视口、重入、分页手势仲裁和顶部回弹。源码指纹一致，四类运行时诊断计数均为 0。[首次修复摘要](Results/nested-review-green-1/summary.json) · [最终库测试摘要](Results/nested-review-library-final/summary.json)
+
+iPhone Duo（iOS 27.2 模拟器）上的 Demo 批次共 13 项，12 项通过、1 项失败。5 项组合布局手势、外层标签拖动与惯性、纵向交接与位置恢复、RTL 横滑，以及单层 Header 和标签栏拖动均通过。长列表真实上滑到第 100 行时，滑块与原生对照的底端同为 893 pt；LTR、RTL 两组参数化长短列表对照也通过。[Demo 摘要](Results/nested-review-demo-final/summary.json)
+
+首次 LTR 横滑从内层「空列表」向外翻页后，等待外层「其他」超时。在同一台 Duo 上使用同一测试包独立执行该用例两次，均通过。首次超时的原因尚未确定。批次和复跑的源码指纹均一致，四类运行时诊断计数均为 0。本次使用 Xcode 27.2、Debug 配置，仅运行列出的模拟器用例。[首次失败日志](Results/nested-review-demo-final/xcodebuild.log) · [独立复跑摘要](Results/nested-review-demo-ltr-repeat/summary.json)
+
 ## 2026-11-26 嵌套分页统一挂载后的真机回归
 
 移除嵌套页面挂载和缓存页迁移的 iOS 26 分支后，在两台竖屏真机上从首页进入双层分页，真实上滑至第 100 行并等待停止。两台设备的滑块底端均与前一轮实测相同。LTR、RTL 下从长列表切到短列表再切回，各次端点与同窗口原生对照的差值均在 1 pt 内。

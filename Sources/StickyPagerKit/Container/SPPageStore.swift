@@ -38,6 +38,7 @@ internal final class SPPageStore {
     private(set) var snapshot = SPPageSnapshot.empty
     private(set) var records: [AnyHashable: SPPageRecord] = [:]
     struct ReadingState {
+        weak var source: SPPageStore?
         let selected: AnyHashable
         let positions: [AnyHashable: CGFloat]
     }
@@ -49,9 +50,12 @@ internal final class SPPageStore {
     func readingState(selectedIndex: Int?) -> ReadingState? {
         guard let selectedIndex,
               snapshot.identifiers.indices.contains(selectedIndex) else {
-            return pendingReadingState
+            // 空分页也可能被再次淘汰，此次保留快照的实例已发生变化。
+            var state = pendingReadingState
+            state?.source = self
+            return state
         }
-        return ReadingState(selected: snapshot.identifiers[selectedIndex], positions: positions)
+        return ReadingState(source: self, selected: snapshot.identifiers[selectedIndex], positions: positions)
     }
 
     func restorePositions(_ state: ReadingState) {
