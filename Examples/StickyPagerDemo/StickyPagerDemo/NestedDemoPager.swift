@@ -58,8 +58,61 @@ final class NestedDemoPager: SPPageViewController, SPPageViewControllerDataSourc
         if !inner, index == 0 {
             return NestedDemoPager(inner: true)
         }
-        let page = DemoList(count: inner ? [100, 3, 0][index] : 20)
+        let page: DemoList
+        if inner, index == 0, ProcessInfo.processInfo.arguments.contains("--measure-indicator-end") {
+            page = IndicatorRegressionList(count: 100)
+        } else {
+            page = DemoList(count: inner ? [100, 3, 0][index] : 20)
+        }
         page.tableView.accessibilityIdentifier = "nested." + titles[index]
         return page
+    }
+}
+
+/// 仅供真实手势测试读取最后一行的测量值。先采样列表，再创建同窗口的系统对照。
+@MainActor
+private final class IndicatorRegressionList: DemoList {
+    override func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
+        if !decelerate {
+            measureIndicatorAtBottom()
+        }
+    }
+
+    override func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
+        measureIndicatorAtBottom()
+    }
+
+    private func measureIndicatorAtBottom() {
+        guard let table = tableView, let window = table.window,
+              abs(table.bounds.maxY - table.contentSize.height - table.adjustedContentInset.bottom) <= 1,
+              let lastCell = table.cellForRow(at: IndexPath(row: count - 1, section: 0)) else {
+            return
+        }
+        func thumbEnd(in scroll: UIScrollView) -> CGFloat? {
+            let thumb = scroll.subviews.first {
+                !$0.isHidden && $0.alpha > 0 && $0.bounds.width > 0
+                    && $0.bounds.width < 10 && $0.bounds.height > $0.bounds.width
+            }
+            return thumb.map { $0.convert($0.bounds, to: window).maxY }
+        }
+        guard let actual = thumbEnd(in: table) else {
+            return
+        }
+        let reference = UIScrollView(frame: table.convert(table.bounds, to: window))
+        window.addSubview(reference)
+        defer { reference.removeFromSuperview() }
+        reference.contentSize = table.contentSize
+        reference.layoutIfNeeded()
+        reference.contentOffset.y = reference.contentSize.height + reference.adjustedContentInset.bottom
+            - reference.bounds.height
+        reference.flashScrollIndicators()
+        reference.layoutIfNeeded()
+        guard let native = thumbEnd(in: reference) else {
+            return
+        }
+        let values = ["actual": actual, "native": native, "safeBottom": window.safeAreaLayoutGuide.layoutFrame.maxY]
+        if let data = try? JSONEncoder().encode(values) {
+            lastCell.accessibilityValue = String(decoding: data, as: UTF8.self)
+        }
     }
 }

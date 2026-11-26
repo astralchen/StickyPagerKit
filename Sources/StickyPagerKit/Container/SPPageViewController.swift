@@ -331,6 +331,21 @@ open class SPPageViewController: UIViewController, UIScrollViewDelegate, UIGestu
         }
     }
 
+    open override func didMove(toParent parent: UIViewController?) {
+        super.didMove(toParent: parent)
+        // 被业务保留的分页可能反复嵌入和独立使用；缓存页与新加载的页采用同一挂载规则。
+        for record in records.values {
+            let page = record.controller
+            if page.parent === self, let root = page.viewIfLoaded, pagingView.hostsPage(root) {
+                mountPageView(root, for: page)
+            }
+        }
+    }
+
+    private func mountPageView(_ root: UIView, for controller: UIViewController) {
+        pagingView.mountPage(root, inViewport: parent is SPPageViewController || controller is SPPageViewController)
+    }
+
     @discardableResult internal func loadPage(
         _ index: Int,
         initialBindingSelection: SPScrollViewBinding? = nil
@@ -368,6 +383,7 @@ open class SPPageViewController: UIViewController, UIScrollViewDelegate, UIGestu
                     // addChild 的 willMove 回调可能先删除记录，随后 UIKit 才完成 parent 写入。
                     controller.willMove(toParent: nil)
                     controller.viewIfLoaded?.removeFromSuperview()
+                    pagingView.removeEmptyPagesViewport()
                     controller.removeFromParent()
                     record.safeArea.detach()
                 }
@@ -389,7 +405,7 @@ open class SPPageViewController: UIViewController, UIScrollViewDelegate, UIGestu
                 store.setBindingSelection(SPScrollViewBindingSelection(selection), for: id)
             }
         }
-        pagingView.addSubview(root)
+        mountPageView(root, for: controller)
         pageLayout.layoutPage(record, at: layoutIndex, layout: pageLayout.effectiveLayout)
         guard records[id] === record else {
             return nil
@@ -458,6 +474,7 @@ open class SPPageViewController: UIViewController, UIScrollViewDelegate, UIGestu
         }
         record.controller.willMove(toParent: nil)
         record.controller.view.removeFromSuperview()
+        pagingView.removeEmptyPagesViewport()
         record.controller.removeFromParent()
         (record.controller as? SPPageViewController)?.pageLayout.sharedHeader = nil
         record.safeArea.detach()
@@ -529,6 +546,7 @@ open class SPPageViewController: UIViewController, UIScrollViewDelegate, UIGestu
     }
 
     public func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        pagingView.updatePagesViewport()
         selection.scrollViewDidScroll(scrollView)
     }
 

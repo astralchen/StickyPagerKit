@@ -4,6 +4,67 @@ import XCTest
 
 @MainActor
 final class SPNestedPagerTests: XCTestCase {
+    func testRetainedPagerReusesCachedPagesAfterLeavingOuterPager() throws {
+        let window = SPTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        let outer = SPPageViewController()
+        let inner = SPPageViewController()
+        let nestedChild = SPPageViewController()
+        let cached = UIViewController()
+        let fresh = UIViewController()
+        let scroll = UIScrollView()
+        scroll.contentSize = CGSize(width: 1, height: 2500)
+        cached.view = scroll
+        let leaves = NestedPages([cached, nestedChild, fresh])
+        let pages = NestedPages([inner, UIViewController()])
+        inner.dataSource = leaves
+        inner.reloadData()
+        inner.setSelectedIndex(1, animated: false)
+        inner.setSelectedIndex(0, animated: false)
+        outer.dataSource = pages
+        outer.maximumCachedPageCount = 1
+        let navigation = UINavigationController(rootViewController: outer)
+        window.rootViewController = navigation
+        window.showForTesting()
+        defer { window.closeForTesting() }
+        outer.reloadData()
+        window.layoutIfNeeded()
+        let outerViewport = try XCTUnwrap(inner.view.superview)
+        let innerViewport = try XCTUnwrap(cached.view.superview)
+        XCTAssertTrue(outerViewport.superview === outer.pagingView)
+        XCTAssertTrue(innerViewport.superview === inner.pagingView)
+        XCTAssertTrue(nestedChild.view.superview === innerViewport)
+
+        outer.setSelectedIndex(1, animated: false)
+        XCTAssertNil(inner.parent)
+        XCTAssertNil(outerViewport.superview)
+        XCTAssertTrue(cached.view.superview === inner.pagingView)
+        XCTAssertTrue(nestedChild.view.superview === innerViewport)
+
+        navigation.pushViewController(inner, animated: false)
+        window.layoutIfNeeded()
+        scroll.contentOffset.y = 300 - scroll.adjustedContentInset.top
+        inner.setSelectedIndex(2, animated: false)
+        XCTAssertTrue(fresh.view.superview === inner.pagingView)
+        inner.setSelectedIndex(0, animated: false)
+        XCTAssertEqual(scroll.contentOffset.y + scroll.adjustedContentInset.top, 300, accuracy: 1)
+        inner.maximumCachedPageCount = 1
+        XCTAssertNil(nestedChild.parent)
+        XCTAssertNil(innerViewport.superview)
+
+        navigation.popViewController(animated: false)
+        let deadline = Date(timeIntervalSinceNow: 2)
+        while (inner.parent != nil || inner.view.superview != nil), Date() < deadline {
+            window.layoutIfNeeded()
+            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.01))
+        }
+        guard inner.parent == nil, inner.view.superview == nil else {
+            return XCTFail("导航转场结束后应释放内层分页的视图层级")
+        }
+        outer.setSelectedIndex(0, animated: false)
+        XCTAssertTrue(inner.parent === outer)
+        XCTAssertTrue(cached.view.superview?.superview === inner.pagingView)
+    }
+
     func testRecreatedPagerRestoresSelectedLeafAndReadingPosition() throws {
         let window = SPTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
         let outer = SPPageViewController()
@@ -69,6 +130,11 @@ final class SPNestedPagerTests: XCTestCase {
             let leaves = NestedPages([long, empty])
             let pages = NestedPages([inner, UIViewController()])
             inner.dataSource = leaves
+            // 在 RTL 分支提前加载内层，覆盖先持有页面、后加入外层的接入顺序。
+            if rtl {
+                inner.reloadData()
+                XCTAssertTrue(inner.currentScrollView === scroll)
+            }
             outer.dataSource = pages
             window.rootViewController = outer
             window.showForTesting()

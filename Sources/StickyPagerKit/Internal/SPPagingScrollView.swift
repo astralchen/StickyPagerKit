@@ -2,6 +2,55 @@ import UIKit
 
 @MainActor
 internal final class SPPagingScrollView: UIScrollView, UIGestureRecognizerDelegate {
+    /// 嵌套子页沿用分页内容坐标，UIKit 按当前可见视口布局列表的滚动指示器。
+    private var pagesView: UIView?
+
+    func hostsPage(_ page: UIView) -> Bool {
+        guard let host = page.superview else {
+            return false
+        }
+        return host === self || host === pagesView
+    }
+
+    func mountPage(_ page: UIView, inViewport: Bool) {
+        guard inViewport else {
+            if page.superview !== self {
+                addSubview(page)
+                removeEmptyPagesViewport()
+            }
+            return
+        }
+        if pagesView == nil {
+            let viewport = UIView()
+            viewport.autoresizesSubviews = false
+            pagesView = viewport
+            insertSubview(viewport, at: 0)
+            updatePagesViewport()
+        }
+        if page.superview !== pagesView {
+            pagesView?.addSubview(page)
+        }
+    }
+
+    func removeEmptyPagesViewport() {
+        guard let viewport = pagesView, viewport.subviews.isEmpty else {
+            return
+        }
+        pagesView = nil
+        viewport.removeFromSuperview()
+    }
+
+    func updatePagesViewport() {
+        guard let pagesView else {
+            return
+        }
+        let viewport = bounds
+        if pagesView.bounds != viewport {
+            pagesView.bounds = viewport
+            pagesView.center = CGPoint(x: viewport.midX, y: viewport.midY)
+        }
+    }
+
     private weak var acceptedPanWindow: UIWindow?
     private var acceptedPanStart: (point: CGPoint, size: CGSize, offset: CGPoint)?
 

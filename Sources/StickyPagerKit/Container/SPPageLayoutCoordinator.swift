@@ -150,6 +150,7 @@ internal final class SPPageLayoutCoordinator {
         if !host.pagingView.isDragging && !host.pagingView.isDecelerating && host.selection.transitionTarget == nil {
             host.selection.alignPaging()
         }
+        host.pagingView.updatePagesViewport()
         for (id, record) in host.records {
             guard let index = host.store.snapshot.index(of: id) else {
                 continue

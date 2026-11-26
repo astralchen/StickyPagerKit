@@ -1,10 +1,48 @@
 # StickyPagerKit 验证记录
 
-验证日期：2026-10-15 至 2026-11-25。范围为首版框架、Demo 和本仓库测试。各次结果与运行时源码 SHA-256 绑定；工程迁移前后的结果分别记录。
+验证日期：2026-10-15 至 2026-11-26。范围为首版框架、Demo 和本仓库测试。各次结果与运行时源码 SHA-256 绑定；工程迁移前后的结果分别记录。
 
 各节的源码一致性、提交状态和未覆盖范围均以对应验证阶段结束时为准。`Validation/Results/` 与 `Validation/Products/` 中的原始证据保留在本地忽略目录，不随 Git 提交分发。
 
 阶段导航：[SPTabBar P0～P4 契约与验收索引](SPTabBar-Contract-Acceptance.md)；[P5C2～P5C4 实验归档](Experiments/P5C2-P5C4/README.md)。历史节中的旧文件路径和当时提交状态保持原样，迁移后的文件位置见归档来源清单。
+
+## 2026-11-26 嵌套分页统一挂载后的真机回归
+
+移除嵌套页面挂载和缓存页迁移的 iOS 26 分支后，在两台竖屏真机上从首页进入双层分页，真实上滑至第 100 行并等待停止。两台设备的滑块底端均与前一轮实测相同。LTR、RTL 下从长列表切到短列表再切回，各次端点与同窗口原生对照的差值均在 1 pt 内。
+
+| 真机 | 第 100 行滑块底端 | 同窗口原生底端 | 安全区底边 | 本轮证据 |
+| --- | ---: | ---: | ---: | --- |
+| iPhone XR · iOS 18.7.12 | 858.5 pt | 858 pt | 862 pt | [端点和手势日志](Results/20261126-unified-xr-indicator/xcodebuild.log) · [分页复用摘要](Results/20261126-unified-xr-pages/summary.json) |
+| iPhone 14 · iOS 27.2.1 | 793.67 pt | 793.67 pt | 810 pt | [端点和手势日志](Results/20261126-unified-iphone14-indicator/xcodebuild.log) · [分页复用摘要](Results/20261126-unified-iphone14-pages/summary.json) |
+
+每台设备的三项嵌套库测试、两项手势测试和一项参数化宿主测试均通过，0 失败、0 跳过。相同层级断言覆盖预加载、外层淘汰、独立推入导航栈、切回后恢复 300 pt 阅读位置，以及重新嵌套。XR 用 Xcode 26.6，iPhone 14 用 Xcode 27.2。四份结果的源码指纹一致，四类运行时诊断均为零。[XR Demo 摘要](Results/20261126-unified-xr-indicator/summary.json) · [iPhone 14 Demo 摘要](Results/20261126-unified-iphone14-indicator/summary.json)
+
+## 2026-11-25 双层分页列表的指示器底端
+
+审查回归使用同一个内层分页实例。修复前，外层淘汰它后仍保有空视口，内层的普通缓存页也留在原视口。首次夹具在导航出栈尚未完成时立即重新嵌入，额外触发了 UIKit 层级异常。最终用例等待导航释放视图后再嵌入，覆盖普通缓存页、新加载页、仍为分页容器的子页，以及独立使用时切页后恢复 300 pt 的阅读位置。iPhone Duo（iOS 27.2）上的 211 项聚焦库测试全部通过，源码指纹一致，四类 UIKit 运行时诊断均为零。[修复前日志](Results/duo-retained-viewport-before/xcodebuild.log) · [库测试摘要](Results/duo-retained-viewport-final/summary.json)
+
+新增 UI 测试从 Demo 首页点击「双层分页演示」，真实上滑到第 100 行，在拖动或减速结束且列表到底时采样。Duo 竖屏的滑块底端与同一窗口、相同视口的原生对照均为 893 pt，安全区域底边为 917 pt。双层分页的四项既有手势用例，以及 LTR、RTL 的长／短列表程序化对照也通过。这轮 Demo 脚本记录源码指纹后、编译 UI 测试前，为最后一行的可点击性查询补了存在性检查。[真实手势及原生对照日志](Results/duo-gesture-indicator-review/xcodebuild.log)
+
+同一份 Duo 测试包独立复跑了第 100 行手势和组合布局的翻页位置恢复，两项通过。随后针对 XR 增加旧系统直接挂载的断言，三项嵌套库测试在 Duo、XR 和 iPhone 14 均通过。两台真机还分别验证了真实手势，以及 LTR、RTL 下由长列表切到短列表再切回的端点。[Duo 手势复跑](Results/duo-gesture-indicator-repeat/summary.json) · [Duo 跨版本用例](Results/duo-retained-cross-version/summary.json)
+
+| 竖屏真机 | 第 100 行滑块底端 | 同窗口原生底端 | 安全区底边 | 验证记录 |
+| --- | ---: | ---: | ---: | --- |
+| iPhone XR · iOS 18.7.12 | 858.5 pt | 858 pt | 862 pt | [手势和长短列表](Results/xr-gesture-indicator-xcode26/xcodebuild.log) · [库测试](Results/xr-retained-viewport-review/summary.json) |
+| iPhone 14 · iOS 27.2.1 | 793.67 pt | 793.67 pt | 810 pt | [手势和长短列表](Results/iphone14-gesture-indicator-review/xcodebuild.log) · [库测试](Results/iphone14-retained-viewport-review/summary.json) |
+
+XR 首次使用 Xcode 27.2 时，两个测试进程在建立 XCTest 连接前以 74 退出。改用 Xcode 26.6 编译并运行后通过。iPhone 14 使用 Xcode 27.2。[XR 首次运行记录](Results/xr-gesture-indicator-review/summary.json)
+
+iPhone Duo（iOS 27.2）上，用修复前的测试包在同一窗口对照系统滑块。切换到三行列表后，LTR 和 RTL 的底端均为 631.67 pt，原生对照为 611 pt。单独增加一个铺满所有分页的内容视图后仍有相同偏差。[修复前日志](Results/duo-thumb-unmodified/xcodebuild.log) · [整段内容视图对照](Results/duo-thumb-content-view/summary.json)
+
+新增宿主测试从首页推入双层分页，在长列表、短列表和切回的长列表分别等待实际滚动到底。它核对列表与窗口的底部安全区域，并在 iOS 26 及以上比较 UIKit 实际显示的滑块与相同窗口、相同视口的原生滑块。
+
+阶段实现曾将视口处理应用到所有分页。单层容器回归发现挂载后的初始阅读位置从 300 pt 变成 126 pt，另有连续布局的 UIKit 观察反馈警告。将视口更新移入容器布局后两项独立复测通过，扩大运行时仍有观察反馈警告。最终只在 iOS 26 及以上的嵌套层级挂载视口。[首轮库结果](Results/thumb-viewport-library/summary.json) · [两项独立复测](Results/thumb-viewport-layout-pass/summary.json)
+
+阶段验证中，Duo 横屏滑块与原生对照均止于 611 pt，安全区底边为 635 pt。iPad Pro 13 英寸的两种布局方向均止于 1341 pt，安全区底边为 1356 pt。另一次 Duo 运行中，单层短列表旋转用例收到 `UISceneErrorDomain Code=101`（当前窗口模式不允许以编程方式更改方向），UI Runner 也在启动时中断。[Duo 横屏端点](Results/duo-thumb-viewport-push/xcodebuild.log) · [iPad 端点](Results/ipad-thumb-viewport-final/xcodebuild.log) · [Duo 旋转与 Runner 日志](Results/duo-thumb-viewport-demo-final/xcodebuild.log)
+
+最终源码在 Duo 竖屏下，LTR 和 RTL 各三次测量的滑块底端均为 893 pt，原生对照同为 893 pt，窗口安全区底边为 917 pt。双层分页的纵向交接、阅读位置、外层标签拖动、惯性、RTL 横滑，以及组合布局翻页与恢复用例通过。LTR 横滑第一次等候短列表超时，使用同一测试包单独复跑通过。[端点与交互日志](Results/duo-nested-viewport-final/xcodebuild.log) · [LTR 独立复跑](Results/duo-nested-edges-serial/xcodebuild.log)
+
+iPhone 18 Pro 上的库验证在执行中遇到 CoreSimulator 的 Mach -308 错误。复用同一份最终测试包在 Duo 上串行完成全部 210 项聚焦库测试，210 通过、0 失败、0 跳过，覆盖预加载内页、初始阅读位置、连续缩放、缓存、生命周期和分页手势仲裁。源码指纹一致，脚本检查的四类 UIKit 运行时诊断均为 0。此次最终版未在真机、旧版 iOS 或 iPad 上复跑。[中断记录](Results/nested-viewport-library-final/summary.json) · [Duo 库测试摘要](Results/duo-nested-library-serial/summary.json)
 
 ## 2026-11-25 双层分页共用外层 Header
 

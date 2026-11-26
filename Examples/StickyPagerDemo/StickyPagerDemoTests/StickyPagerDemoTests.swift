@@ -75,6 +75,58 @@ struct StickyPagerDemoTests {
         }
     }
 
+    @Test(arguments: [false, true]) func nestedListsShareIndicatorBottom(rtl: Bool) async throws {
+        let navigation = UINavigationController(rootViewController: DemoLauncher())
+        try await withWindow(root: navigation) { window in
+            let outer = NestedDemoPager()
+            navigation.pushViewController(outer, animated: true)
+            outer.view.semanticContentAttribute = rtl ? .forceRightToLeft : .forceLeftToRight
+            let transitionDeadline = Date(timeIntervalSinceNow: 3)
+            repeat {
+                await settle(window)
+            } while navigation.transitionCoordinator != nil && Date() < transitionDeadline
+            try #require(navigation.transitionCoordinator == nil)
+            let inner = try #require(outer.children.compactMap { $0 as? NestedDemoPager }.first)
+            for (index, rows) in [(0, 100), (1, 3), (0, 100)] {
+                inner.setSelectedIndex(index, animated: false)
+                await settle(window)
+                let page = try #require(inner.children.compactMap { $0 as? DemoList }.first { $0.count == rows })
+                let table = try #require(page.tableView)
+                // 自适应行高结算、Header 吸顶后视口都会变化，以最新的最大偏移为准。
+                func bottomOffset() -> CGFloat {
+                    table.contentSize.height + table.adjustedContentInset.bottom - table.bounds.height
+                }
+                let deadline = Date(timeIntervalSinceNow: 3)
+                repeat {
+                    table.contentOffset.y = bottomOffset()
+                    await settle(window)
+                } while abs(table.contentOffset.y - bottomOffset()) > 0.5 && Date() < deadline
+                try #require(abs(table.contentOffset.y - bottomOffset()) <= 0.5)
+                table.flashScrollIndicators()
+                await settle(window)
+                let frame = try verticalThumbFrame(in: table, window: window)
+                let safeBottom = window.safeAreaLayoutGuide.layoutFrame.maxY
+                let tableSafeBottom = table.convert(table.safeAreaLayoutGuide.layoutFrame, to: window).maxY
+                #expect(abs(tableSafeBottom - safeBottom) <= 1)
+                #expect(frame.maxY <= safeBottom + 1)
+                let reference = UIScrollView(frame: table.convert(table.bounds, to: window))
+                window.addSubview(reference)
+                defer {
+                    reference.removeFromSuperview()
+                }
+                reference.contentSize = CGSize(width: reference.bounds.width, height: reference.bounds.height * 3)
+                await settle(window)
+                reference.contentOffset.y = reference.contentSize.height + reference.adjustedContentInset
+                    .bottom - reference.bounds.height
+                reference.flashScrollIndicators()
+                await settle(window)
+                let native = try verticalThumbFrame(in: reference, window: window)
+                print("嵌套列表 \(rows) 行：滑块底端 \(frame.maxY)，原生底端 \(native.maxY)，安全区底边 \(safeBottom)")
+                #expect(abs(frame.maxY - native.maxY) <= 1)
+            }
+        }
+    }
+
     @Test func bounceListIndicatorStaysInsideVisibleContent() async throws {
         let pager = BounceDemoPager()
         let navigation = UINavigationController(rootViewController: pager)

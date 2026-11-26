@@ -8,10 +8,37 @@ final class NestedPagerGestureTests: XCTestCase {
         continueAfterFailure = false
         UITestOrientation.set(.portrait)
         app.launchArguments = ["--open-nested", "--window-regression"]
+        if name.contains("testLongListIndicatorAfterSwipingToBottom") {
+            app.launchArguments = ["--window-regression", "--measure-indicator-end"]
+        }
         if name.contains("RTL") {
             app.launchArguments.append("--rtl")
         }
         app.launch()
+    }
+
+    func testLongListIndicatorAfterSwipingToBottom() throws {
+        let entry = app.buttons["双层分页演示"]
+        XCTAssertTrue(entry.waitForExistence(timeout: 8))
+        entry.tap()
+        let list = app.tables["nested.长列表"]
+        XCTAssertTrue(list.waitForExistence(timeout: 5))
+        let last = list.cells.containing(.staticText, identifier: "内容 100").firstMatch
+        for _ in 0 ..< 16 {
+            list.swipeUp(velocity: .fast)
+            if last.exists, last.isHittable, last.value is String {
+                break
+            }
+        }
+        XCTAssertTrue(last.isHittable)
+        let data = try XCTUnwrap((last.value as? String)?.data(using: .utf8), "未取得手势结束且列表到底时的滑块位置")
+        let values = try JSONDecoder().decode([String: Double].self, from: data)
+        let actual = try XCTUnwrap(values["actual"])
+        let native = try XCTUnwrap(values["native"])
+        let safeBottom = try XCTUnwrap(values["safeBottom"])
+        print("真实拖动到第 100 行：滑块底端 \(actual)，原生底端 \(native)，安全区底边 \(safeBottom)")
+        XCTAssertLessThanOrEqual(actual, safeBottom + 1)
+        XCTAssertEqual(actual, native, accuracy: 1)
     }
 
     func testVerticalHandoffAndReadingPosition() {
