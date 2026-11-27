@@ -329,7 +329,12 @@ internal final class SPPageSelectionCoordinator {
             suppressPaging = true
             host.pagingView.setContentOffset(point, animated: false)
             suppressPaging = wasSuppressing
-            guard generation == selectionGeneration else {
+            guard generation == selectionGeneration, let context = transition else {
+                return
+            }
+            // 直接定位跳过可见页滚动回调。进入视口后同步结算 UIKit 的安全区域和正文位置。
+            prepareForSelection(context.incoming)
+            guard generation == selectionGeneration, transition === context else {
                 return
             }
             finishTransition(commit: true, animated: animated && isVisible)

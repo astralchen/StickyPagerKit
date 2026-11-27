@@ -97,7 +97,7 @@ internal final class SPScrollBinding {
     }
 
     private var range: CGFloat = 0
-    private var pageDisplacement: CGFloat = 0
+    private var remainingCollapse: CGFloat = 0
     private weak var pageRoot: UIView?
     private var topOcclusion: CGFloat = 0
 
@@ -224,7 +224,7 @@ internal final class SPScrollBinding {
         pendingRetraction = nil
         updating = true
         range = max(0, newRange)
-        pageDisplacement = max(0, range - collapse)
+        remainingCollapse = max(0, range - collapse)
         pageRoot = root
         self.topOcclusion = max(0, topOcclusion)
         updates()
@@ -716,12 +716,12 @@ internal final class SPScrollBinding {
         let oldPosition = savedPosition ?? position
         let adjustment = scrollView.adjustedContentInset.top - scrollView.contentInset.top
         let bottomAdjustment = scrollView.adjustedContentInset.bottom - scrollView.contentInset.bottom
-        // 尚未折叠的距离由页面根视图的下移承担，inset 只承担已经折叠的距离。
-        // 自动 inset 已通过子页面 Safe Area 避让标签栏；仅补足 .never 等策略留下的遮挡。
+        // 安全区域随可见 Header 收缩；补回已折叠距离以保持正文的归一化坐标。
+        // 自动 inset 已包含的 Header 和标签栏遮挡只计算一次。
         let uncoveredTop = max(0, overlappingTop - adjustment)
-        topContribution = max(0, range - pageDisplacement) + uncoveredTop
+        topContribution = max(0, range - remainingCollapse) + uncoveredTop
         bottomContribution = range > 0 ? SPScrollGeometry.shortContentInset(
-            height: scrollView.bounds.height + pageDisplacement,
+            height: scrollView.bounds.height + remainingCollapse,
             contentHeight: scrollView.contentSize.height,
             baseTop: baseInset.top + adjustment + uncoveredTop,
             baseBottom: baseInset.bottom + bottomAdjustment
@@ -762,7 +762,7 @@ internal final class SPScrollBinding {
             // 自动指示器已避让 Safe Area，手动模式仅补上仍被标签栏遮挡的轨道。
             let automaticTop = scrollView.automaticallyAdjustsScrollIndicatorInsets ? scrollView.safeAreaInsets.top : 0
             inset.top += max(0, overlappingTop - automaticTop)
-            inset.top += max(0, range - SPScrollGeometry.collapse(position, range: range) - pageDisplacement)
+            inset.top += max(0, range - SPScrollGeometry.collapse(position, range: range) - remainingCollapse)
             if scrollView.automaticallyAdjustsScrollIndicatorInsets {
                 // 嵌套列表在零边距时可能把滑块画到屏幕边缘，旋转后也需重新计算。
                 // 显式预留一个物理像素即可让 UIKit 计入安全区；再加整段安全区会重复避让。

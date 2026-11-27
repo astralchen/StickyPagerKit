@@ -5,7 +5,17 @@ import XCTest
 final class SystemContainerTests: XCTestCase {
     private var app: XCUIApplication!
     private var table: XCUIElement {
-        app.tables["demo.list"]
+        let lists = app.tables.matching(identifier: "demo.list")
+        let matches = lists.allElementsBoundByIndex
+        guard matches.count > 1 else {
+            return lists.firstMatch
+        }
+        // 长列表和短列表可能同时留在缓存里，以窗口中央所在的页面读取几何。
+        let x = app.windows.firstMatch.frame.midX
+        return matches.first {
+            let frame = $0.frame
+            return frame.minX <= x && x < frame.maxX
+        } ?? lists.firstMatch
     }
 
     private var tabs: XCUIElement {
@@ -110,7 +120,7 @@ final class SystemContainerTests: XCTestCase {
         let frame = table.frame
         let window = app.windows.firstMatch.frame
         XCTAssertEqual(frame.maxY, window.maxY, accuracy: 1, "背景应延伸至窗口底边")
-        XCTAssertEqual(frame.minY, tabs.frame.minY, accuracy: 1, "页面根视图应跟随组件标签栏")
+        XCTAssertEqual(frame.minY, window.minY, accuracy: 1, "页面根视图应延伸至窗口顶边")
         let safeTop = try XCTUnwrap(values["safeTop"])
         XCTAssertEqual(frame.minY + safeTop, tabs.frame.maxY, accuracy: 1, "页面安全区域应从标签栏下方开始")
         XCTAssertEqual(
@@ -132,9 +142,9 @@ final class SystemContainerTests: XCTestCase {
         // 系统标签栏可以位于底部、顶部或 Duo 侧边；按实际安全区域验证避让。
         let safeContent = CGRect(
             x: frame.minX + (try XCTUnwrap(values["safeLeft"])),
-            y: frame.minY,
+            y: frame.minY + safeTop,
             width: frame.width - (try XCTUnwrap(values["safeLeft"])) - (try XCTUnwrap(values["safeRight"])),
-            height: frame.height - safeBottom
+            height: frame.height - safeTop - safeBottom
         )
         let overlap = safeContent.intersection(systemTabsFrame)
         XCTAssertTrue(
@@ -157,19 +167,23 @@ final class SystemContainerTests: XCTestCase {
         }
     }
 
-    private func verticalDrag(up: Bool, distance: CGFloat? = nil) {
+    private func verticalDrag(up: Bool, distance: CGFloat? = nil, velocity: XCUIGestureVelocity = .slow) {
         let barFrame = systemTabsFrame
         let x = tabs.frame.midX
         let blocksDrag = barFrame.minX < x && x < barFrame.maxX && barFrame.midY > table.frame.midY
         let bottom = min(table.frame.maxY, blocksDrag ? barFrame.minY : table.frame.maxY)
-        let visibleHeight = bottom - table.frame.minY
+        let top = max(table.frame.minY, tabs.frame.maxY)
+        let visibleHeight = bottom - top
         let origin = table.coordinate(withNormalizedOffset: .zero)
-        let start = origin.withOffset(CGVector(dx: x - table.frame.minX, dy: visibleHeight * (up ? 0.8 : 0.2)))
+        let start = origin.withOffset(CGVector(
+            dx: x - table.frame.minX,
+            dy: top - table.frame.minY + visibleHeight * (up ? 0.8 : 0.2)
+        ))
         let end = start.withOffset(CGVector(dx: 0, dy: (up ? -1 : 1) * (distance ?? visibleHeight * 0.6)))
         print(
             "SYSTEM CONTAINER DRAG: visibleHeight=\(visibleHeight), distance=\(distance ?? visibleHeight * 0.6), table=\(table.frame)"
         )
-        start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.2)
+        start.press(forDuration: 0.05, thenDragTo: end, withVelocity: velocity, thenHoldForDuration: 0.2)
         print("SYSTEM VERTICAL TRACE \(status.value ?? "")")
     }
 
@@ -181,7 +195,8 @@ final class SystemContainerTests: XCTestCase {
         try assertGeometry(pinned: false)
         record("系统容器-展开")
         let expandedTop = tabs.frame.minY
-        verticalDrag(up: true, distance: 50)
+        // 低速短拖使松手后的原生惯性也落在展开与吸顶之间。
+        verticalDrag(up: true, distance: 50, velocity: XCUIGestureVelocity(rawValue: 50))
         XCTAssertLessThan(tabs.frame.minY, expandedTop - 10)
         XCTAssertGreaterThan(tabs.frame.minY, app.navigationBars.firstMatch.frame.maxY + 1)
         try assertGeometry(pinned: false)

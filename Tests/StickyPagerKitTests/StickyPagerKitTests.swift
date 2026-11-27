@@ -89,7 +89,7 @@ final class StickyPagerKitTests: XCTestCase {
             XCTAssertEqual(insetWrites, 0)
             XCTAssertEqual(offsetWrites, 0)
             XCTAssertEqual(page.scroll!.contentOffset.y, 123)
-            XCTAssertEqual(page.additionalSafeAreaInsets.top, pager.layout.tabBarHeight)
+            XCTAssertEqual(page.additionalSafeAreaInsets.top, pager.tabBar.frame.maxY - pager.view.safeAreaInsets.top)
             pager.rediscoverScrollView(forPageAt: 0)
             XCTAssertNil(pager.currentScrollView)
             observations.forEach { $0.invalidate() }
@@ -174,13 +174,13 @@ final class StickyPagerKitTests: XCTestCase {
         XCTAssertEqual(scroll.contentInset, .zero)
         XCTAssertEqual(scroll.contentOffset.y + scroll.adjustedContentInset.top, 120, accuracy: 0.01)
         XCTAssertTrue(scroll.delegate === delegate)
-        let offset = scroll.contentOffset
+        let position = scroll.contentOffset.y + scroll.adjustedContentInset.top
         let pan = FixturePan()
         pan.send(to: pager, state: .began)
         pan.send(to: pager, state: .changed, y: 70)
         pan.send(to: pager, state: .cancelled)
         XCTAssertEqual(pager.collapseOffset, 130, accuracy: 0.01)
-        XCTAssertEqual(scroll.contentOffset, offset)
+        XCTAssertEqual(scroll.contentOffset.y + scroll.adjustedContentInset.top, position, accuracy: 0.01)
         pager.setSelectedIndex(1, animated: false)
         pager.setSelectedIndex(0, animated: false)
         pager.reloadData()
@@ -733,7 +733,7 @@ final class StickyPagerKitTests: XCTestCase {
         controller.onInsetChange = nil
     }
 
-    func testPageRootTopAlignsWithTabBarAndSafeContentStaysBelowIt() throws {
+    func testPageRootFillsContainerAndSafeContentStaysBelowTabBar() throws {
         let pager = mount(plain: [1])
         for position: CGFloat in [0, 80, 200, 350, 0] {
             pager.setSelectedIndex(0, animated: false)
@@ -743,13 +743,31 @@ final class StickyPagerKitTests: XCTestCase {
                 pager.setSelectedIndex(index, animated: false)
                 pager.view.layoutIfNeeded()
                 let root = try XCTUnwrap(pager.records[index]?.controller.view)
-                XCTAssertEqual(root.convert(root.bounds, to: pager.view).minY, pager.tabBar.frame.minY, accuracy: 0.01)
-                XCTAssertEqual(root.convert(root.bounds, to: pager.view).maxY, pager.view.bounds.maxY, accuracy: 0.01)
+                XCTAssertEqual(root.convert(root.bounds, to: pager.view), pager.view.bounds)
                 XCTAssertEqual(
                     root.convert(root.safeAreaLayoutGuide.layoutFrame, to: pager.view).minY,
                     pager.tabBar.frame.maxY,
                     accuracy: 0.01
                 )
+            }
+        }
+    }
+
+    func testHeaderlessPagesFillNavigationContainerAndAvoidTabBarOnce() throws {
+        let pager = mount(plain: [1], inNavigation: true, hasHeader: false)
+        XCTAssertGreaterThan(pager.view.safeAreaInsets.top, 0)
+        for index in [0, 1, 0] {
+            pager.setSelectedIndex(index, animated: false)
+            for sizing: SPTabBarSizing in [.fixed(60), .hidden] {
+                pager.layout.tabBarSizing = sizing
+                pager.view.layoutIfNeeded()
+                let root = try XCTUnwrap(pager.currentRecord?.controller.view)
+                XCTAssertEqual(root.convert(root.bounds, to: pager.view), pager.view.bounds)
+                XCTAssertEqual(pager.tabBar.frame.minY, pager.view.safeAreaInsets.top, accuracy: 0.01)
+                XCTAssertEqual(root.safeAreaInsets.top, pager.tabBar.frame.maxY, accuracy: 0.01)
+                if let scroll = pager.currentScrollView {
+                    XCTAssertEqual(scroll.convert(.zero, to: pager.view).y, pager.tabBar.frame.maxY, accuracy: 0.01)
+                }
             }
         }
     }
@@ -778,7 +796,7 @@ final class StickyPagerKitTests: XCTestCase {
                         let root = pager.records[0]!.controller.view!
                         XCTAssertEqual(
                             root.convert(root.bounds, to: pager.view).minY,
-                            pager.tabBar.frame.minY,
+                            pager.view.bounds.minY,
                             accuracy: 0.01
                         )
                         XCTAssertEqual(binding.position, position, accuracy: 0.01)
@@ -817,14 +835,17 @@ final class StickyPagerKitTests: XCTestCase {
             let business = UIEdgeInsets(top: 11, left: 7, bottom: 17, right: 9)
             controller.additionalSafeAreaInsets = business
             controller.additionalSafeAreaInsets.bottom = business.bottom + 4
-            XCTAssertEqual(controller.additionalSafeAreaInsets.top, business.top + pager.tabBar.frame.height)
+            XCTAssertEqual(
+                controller.additionalSafeAreaInsets.top,
+                business.top + pager.tabBar.frame.maxY - pager.view.safeAreaInsets.top
+            )
             controller.additionalSafeAreaInsets.bottom = business.bottom
             for height: CGFloat in [80, 0, 48, 100, 48] {
                 pager.layout.tabBarHeight = height
                 pager.view.layoutIfNeeded()
                 XCTAssertEqual(
                     controller.additionalSafeAreaInsets.top,
-                    business.top + pager.tabBar.frame.height,
+                    business.top + pager.tabBar.frame.maxY - pager.view.safeAreaInsets.top,
                     accuracy: 0.01
                 )
                 XCTAssertEqual(controller.additionalSafeAreaInsets.left, business.left)
@@ -1076,7 +1097,7 @@ final class StickyPagerKitTests: XCTestCase {
                         for index in [0, 1] {
                             let root = pager.records[index]!.controller.view!
                             let frame = root.convert(root.bounds, to: pager.view)
-                            XCTAssertEqual(frame.minY, pager.tabBar.frame.minY, accuracy: 0.01)
+                            XCTAssertEqual(frame.minY, pager.view.bounds.minY, accuracy: 0.01)
                             XCTAssertEqual(frame.maxY, pager.view.bounds.maxY, accuracy: 0.01)
                         }
                         if minimum > 0 {
@@ -1117,9 +1138,13 @@ final class StickyPagerKitTests: XCTestCase {
                 pager.view.layoutIfNeeded()
                 XCTAssertEqual(pager.tabBar.bounds.height, expected, accuracy: 0.01)
                 XCTAssertEqual(pager.records[0]!.binding!.position, position, accuracy: 0.01)
-                XCTAssertEqual(pager.records[0]!.controller.additionalSafeAreaInsets.top, expected, accuracy: 0.01)
+                XCTAssertEqual(
+                    pager.records[0]!.controller.additionalSafeAreaInsets.top,
+                    expected + pager.layout.minimumHeaderHeight,
+                    accuracy: 0.01
+                )
                 let root = pager.records[0]!.controller.view!
-                XCTAssertEqual(root.convert(root.bounds, to: pager.view).minY, pager.tabBar.frame.minY, accuracy: 0.01)
+                XCTAssertEqual(root.convert(root.bounds, to: pager.view).minY, pager.view.bounds.minY, accuracy: 0.01)
             }
             withExtendedLifetime(provider) {}
         }
@@ -1157,7 +1182,7 @@ final class StickyPagerKitTests: XCTestCase {
                 for index in [0, 1] {
                     let root = pager.records[index]!.controller.view!
                     let frame = root.convert(root.bounds, to: pager.view)
-                    XCTAssertEqual(frame.minY, pager.tabBar.frame.minY, accuracy: 0.01)
+                    XCTAssertEqual(frame.minY, pager.view.bounds.minY, accuracy: 0.01)
                     XCTAssertEqual(frame.maxY, pager.view.bounds.maxY, accuracy: 0.01)
                 }
             }
@@ -1192,7 +1217,7 @@ final class StickyPagerKitTests: XCTestCase {
             pager.view.layoutIfNeeded()
             XCTAssertEqual(pager.records[0]!.binding!.position, position, accuracy: 0.01)
             let root = pager.records[0]!.controller.view!
-            XCTAssertEqual(root.convert(root.bounds, to: pager.view).minY, pager.tabBar.frame.minY, accuracy: 0.01)
+            XCTAssertEqual(root.convert(root.bounds, to: pager.view).minY, pager.view.bounds.minY, accuracy: 0.01)
             XCTAssertEqual(root.convert(root.bounds, to: pager.view).maxY, pager.view.bounds.maxY, accuracy: 0.01)
         }
         provider.text = "短标签"
@@ -1217,7 +1242,7 @@ final class StickyPagerKitTests: XCTestCase {
                 XCTAssertEqual(pager.tabBar.bounds.height, style == .custom ? 80 : 44, accuracy: 0.01)
                 XCTAssertEqual(pager.records[0]!.binding!.position, position, accuracy: 0.01)
                 let root = pager.records[0]!.controller.view!
-                XCTAssertEqual(root.convert(root.bounds, to: pager.view).minY, pager.tabBar.frame.minY, accuracy: 0.01)
+                XCTAssertEqual(root.convert(root.bounds, to: pager.view).minY, pager.view.bounds.minY, accuracy: 0.01)
                 XCTAssertEqual(root.convert(root.bounds, to: pager.view).maxY, pager.view.bounds.maxY, accuracy: 0.01)
             }
         }
@@ -1231,7 +1256,7 @@ final class StickyPagerKitTests: XCTestCase {
         XCTAssertEqual(pager.records[0]!.binding!.position, position, accuracy: 0.01)
         XCTAssertEqual(
             pager.records[0]!.controller.view.convert(.zero, to: pager.view).y,
-            pager.tabBar.frame.minY,
+            pager.view.bounds.minY,
             accuracy: 0.01
         )
     }
@@ -1248,7 +1273,7 @@ final class StickyPagerKitTests: XCTestCase {
         XCTAssertGreaterThan(pager.tabBar.bounds.height, oldHeight)
         XCTAssertEqual(pager.records[0]!.binding!.position, position, accuracy: 0.01)
         let root = pager.records[0]!.controller.view!
-        XCTAssertEqual(root.convert(root.bounds, to: pager.view).minY, pager.tabBar.frame.minY, accuracy: 0.01)
+        XCTAssertEqual(root.convert(root.bounds, to: pager.view).minY, pager.view.bounds.minY, accuracy: 0.01)
     }
 
     func testSiblingLabelAndScrollStayBelowTabBar() throws {
@@ -1265,7 +1290,7 @@ final class StickyPagerKitTests: XCTestCase {
                     let root = page.view.convert(page.view.bounds, to: pager.view)
                     let label = page.label.convert(page.label.bounds, to: pager.view)
                     let scrollFrame = scroll.convert(scroll.bounds, to: pager.view)
-                    XCTAssertEqual(root.minY, pager.tabBar.frame.minY, accuracy: 0.01)
+                    XCTAssertEqual(root.minY, pager.view.bounds.minY, accuracy: 0.01)
                     XCTAssertEqual(root.maxY, pager.view.bounds.maxY, accuracy: 0.01)
                     XCTAssertEqual(label.minY, pager.tabBar.frame.maxY + 12, accuracy: 0.01)
                     XCTAssertEqual(pager.records[0]!.binding!.position, position, accuracy: 0.01)
@@ -1301,7 +1326,7 @@ final class StickyPagerKitTests: XCTestCase {
                         let child = try XCTUnwrap(record.controller as? MixedFixturePage)
                         let root = child.view.convert(child.view.bounds, to: pager.view)
                         let label = child.label.convert(child.label.bounds, to: pager.view)
-                        XCTAssertEqual(root.minY, pager.tabBar.frame.minY, accuracy: 0.01)
+                        XCTAssertEqual(root.minY, pager.view.bounds.minY, accuracy: 0.01)
                         XCTAssertEqual(root.maxY, pager.view.bounds.maxY, accuracy: 0.01)
                         XCTAssertEqual(label.minY, pager.tabBar.frame.maxY + 12, accuracy: 0.01)
                         XCTAssertEqual(
@@ -1389,13 +1414,13 @@ final class StickyPagerKitTests: XCTestCase {
         let next = pager.currentScrollView!
         XCTAssertEqual(
             next.verticalScrollIndicatorInsets.top + next.safeAreaInsets.top,
-            pager.tabBar.bounds.height,
+            pager.tabBar.frame.maxY,
             accuracy: 0.01
         )
         pager.layout.headerHeight += 40
         XCTAssertEqual(
             next.verticalScrollIndicatorInsets.top + next.safeAreaInsets.top,
-            pager.tabBar.bounds.height,
+            pager.tabBar.frame.maxY,
             accuracy: 0.01
         )
     }
@@ -2824,7 +2849,11 @@ final class StickyPagerKitTests: XCTestCase {
         XCTAssertEqual(pager.tabBar.frame.minY, pager.view.safeAreaInsets.top + 120, accuracy: 0.01)
         scroll.contentOffset.y = 350 - scroll.adjustedContentInset.top
         XCTAssertEqual(pager.collapseOffset, 200, accuracy: 0.01)
-        XCTAssertEqual(pager.tabBar.frame.minY, pager.pagingView.frame.minY, accuracy: 0.01)
+        XCTAssertEqual(
+            pager.tabBar.frame.minY,
+            pager.view.safeAreaInsets.top + pager.layout.minimumHeaderHeight,
+            accuracy: 0.01
+        )
         scroll.contentOffset.y = 50 - scroll.adjustedContentInset.top
         XCTAssertEqual(pager.collapseOffset, 50, accuracy: 0.01)
     }
@@ -2856,7 +2885,7 @@ final class StickyPagerKitTests: XCTestCase {
                 pager.setSelectedIndex(1, animated: false)
                 pager.view.layoutIfNeeded()
                 let plain = try XCTUnwrap(pager.records[1]?.controller.view)
-                XCTAssertEqual(plain.convert(.zero, to: pager.view).y, pager.tabBar.frame.minY, accuracy: 0.01)
+                XCTAssertEqual(plain.convert(.zero, to: pager.view).y, pager.view.bounds.minY, accuracy: 0.01)
                 pager.setSelectedIndex(0, animated: false)
                 XCTAssertEqual(pager.records[0]!.binding!.position, position, accuracy: 0.01)
             }
@@ -3113,7 +3142,7 @@ final class StickyPagerKitTests: XCTestCase {
         let pager = mount(ids: [0, 1])
         let first = try XCTUnwrap(pager.currentRecord?.controller as? FixturePage)
         let scroll = try XCTUnwrap(first.scroll)
-        let expandedInset = scroll.contentInset
+        let expandedInset = scroll.adjustedContentInset
         let range = pager.pageLayout.effectiveLayout.collapseRange
         scroll.contentOffset.y = range + 450 - scroll.adjustedContentInset.top
         pager.setSelectedIndex(1, animated: false)
@@ -3125,8 +3154,8 @@ final class StickyPagerKitTests: XCTestCase {
         first.onAppear = {
             appearances += 1
             let frame = first.view.convert(first.view.bounds, to: pager.view)
-            XCTAssertEqual(frame.minY, pager.tabBar.frame.minY, accuracy: 0.01)
-            XCTAssertEqual(scroll.contentInset, expandedInset)
+            XCTAssertEqual(frame.minY, pager.view.bounds.minY, accuracy: 0.01)
+            XCTAssertEqual(scroll.adjustedContentInset, expandedInset)
             XCTAssertEqual(scroll.contentOffset.y + scroll.adjustedContentInset.top, 0, accuracy: 0.01)
         }
         defer { first.onAppear = nil }
@@ -3182,7 +3211,7 @@ final class StickyPagerKitTests: XCTestCase {
             pan.send(to: pager, state: .changed, y: -1000)
             XCTAssertEqual(pager.collapseOffset, 240 - minimum)
             XCTAssertEqual(pager.tabBar.frame.minY, pager.view.safeAreaInsets.top + minimum, accuracy: 0.01)
-            XCTAssertEqual(plain.convert(plain.bounds, to: pager.view).minY, pager.tabBar.frame.minY, accuracy: 0.01)
+            XCTAssertEqual(plain.convert(plain.bounds, to: pager.view).minY, pager.view.bounds.minY, accuracy: 0.01)
             XCTAssertEqual(plain.convert(plain.bounds, to: pager.view).maxY, pager.view.bounds.maxY, accuracy: 0.01)
             pan.send(to: pager, state: .cancelled)
             pager.setSelectedIndex(0, animated: false)
@@ -3192,7 +3221,7 @@ final class StickyPagerKitTests: XCTestCase {
             pan.send(to: pager, state: .began)
             pan.send(to: pager, state: .changed, y: 1000)
             XCTAssertEqual(pager.collapseOffset, 0)
-            XCTAssertEqual(plain.convert(plain.bounds, to: pager.view).minY, pager.tabBar.frame.minY, accuracy: 0.01)
+            XCTAssertEqual(plain.convert(plain.bounds, to: pager.view).minY, pager.view.bounds.minY, accuracy: 0.01)
             XCTAssertEqual(plain.convert(plain.bounds, to: pager.view).maxY, pager.view.bounds.maxY, accuracy: 0.01)
             pan.send(to: pager, state: .cancelled)
         }
@@ -3866,12 +3895,12 @@ final class StickyPagerKitTests: XCTestCase {
         XCTAssertEqual(pager.pagingView.contentOffset.x, 0, accuracy: 0.01)
     }
 
-    func testPlainPageStartsAtVisibleTabBarTop() {
+    func testPlainPageStartsAtContainerTop() {
         let pager = mount(plain: [1])
         pager.setSelectedIndex(1, animated: false)
         pager.view.setNeedsLayout(); pager.view.layoutIfNeeded()
         let child = pager.records[1]!.controller.view!
-        XCTAssertEqual(child.convert(child.bounds, to: pager.view).minY, pager.tabBar.frame.minY, accuracy: 0.01)
+        XCTAssertEqual(child.convert(child.bounds, to: pager.view).minY, pager.view.bounds.minY, accuracy: 0.01)
     }
 
     func testHeaderReplacedDuringParentAppearanceBalancesCallbacks() {
@@ -4001,7 +4030,11 @@ final class StickyPagerKitTests: XCTestCase {
         pager.view.layoutIfNeeded()
         XCTAssertEqual(pager.collapseOffset, 180, accuracy: 0.01)
         XCTAssertEqual(pager.records[1]!.binding!.position, 330, accuracy: 0.01)
-        XCTAssertEqual(pager.tabBar.frame.minY, pager.pagingView.frame.minY, accuracy: 0.01)
+        XCTAssertEqual(
+            pager.tabBar.frame.minY,
+            pager.view.safeAreaInsets.top + pager.layout.minimumHeaderHeight,
+            accuracy: 0.01
+        )
     }
 
     func testInactiveHistorySurvivesTemporaryAlignmentAndRebinding() {
@@ -4046,7 +4079,11 @@ final class StickyPagerKitTests: XCTestCase {
         XCTAssertEqual(pager.selectedIndex, 0)
         XCTAssertEqual(pager.collapseOffset, 200, accuracy: 0.01)
         XCTAssertEqual(pager.records[0]!.binding!.position, 350, accuracy: 0.01)
-        XCTAssertEqual(pager.tabBar.frame.minY, pager.pagingView.frame.minY, accuracy: 0.01)
+        XCTAssertEqual(
+            pager.tabBar.frame.minY,
+            pager.view.safeAreaInsets.top + pager.layout.minimumHeaderHeight,
+            accuracy: 0.01
+        )
         pager.setSelectedIndex(1, animated: false)
         XCTAssertEqual(pager.collapseOffset, 200, accuracy: 0.01)
         XCTAssertEqual(pager.records[1]!.binding!.position, 200, accuracy: 0.01)

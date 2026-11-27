@@ -36,20 +36,22 @@ final class SPNestedPagerTests: XCTestCase {
 
         outer.setSelectedIndex(1, animated: false)
         XCTAssertNil(inner.parent)
-        XCTAssertNil(outerViewport.superview)
-        XCTAssertTrue(cached.view.superview === inner.pagingView)
+        XCTAssertTrue(outerViewport.superview === outer.pagingView)
+        XCTAssertNil(inner.view.superview)
+        XCTAssertTrue(cached.view.superview === innerViewport)
         XCTAssertTrue(nestedChild.view.superview === innerViewport)
 
         navigation.pushViewController(inner, animated: false)
         window.layoutIfNeeded()
         scroll.contentOffset.y = 300 - scroll.adjustedContentInset.top
         inner.setSelectedIndex(2, animated: false)
-        XCTAssertTrue(fresh.view.superview === inner.pagingView)
+        XCTAssertTrue(fresh.view.superview === innerViewport)
         inner.setSelectedIndex(0, animated: false)
         XCTAssertEqual(scroll.contentOffset.y + scroll.adjustedContentInset.top, 300, accuracy: 1)
         inner.maximumCachedPageCount = 1
         XCTAssertNil(nestedChild.parent)
-        XCTAssertNil(innerViewport.superview)
+        XCTAssertTrue(innerViewport.superview === inner.pagingView)
+        XCTAssertNil(nestedChild.view.superview)
         inner.maximumCachedPageCount = 3
         inner.setSelectedIndex(2, animated: false)
 
@@ -258,13 +260,22 @@ final class SPNestedPagerTests: XCTestCase {
                 let a = outer.tabBar.convert(outer.tabBar.bounds, to: window)
                 let b = inner.tabBar.convert(inner.tabBar.bounds, to: window)
                 XCTAssertEqual(a.maxY, b.minY, accuracy: 1, file: file, line: line)
+                XCTAssertEqual(
+                    inner.view.convert(inner.view.bounds, to: outer.view),
+                    outer.view.bounds,
+                    file: file,
+                    line: line
+                )
+                if let leaf = inner.currentRecord?.controller.view {
+                    XCTAssertEqual(leaf.convert(leaf.bounds, to: inner.view), inner.view.bounds, file: file, line: line)
+                }
             }
             inner.topBounce.beginHeader(inner.vertical.tabPan, position: 0)
             XCTAssertTrue(inner.topBounce.updateHeader(raw: -45))
-            XCTAssertGreaterThan(outer.bounceContentView.transform.ty, 0)
-            XCTAssertEqual(inner.bounceContentView.transform.ty, 0)
+            XCTAssertGreaterThan(outer.bounceContentView.layer.sublayerTransform.m42, 0)
+            XCTAssertEqual(inner.bounceContentView.layer.sublayerTransform.m42, 0)
             inner.topBounce.cancel()
-            XCTAssertEqual(outer.bounceContentView.transform.ty, 0)
+            XCTAssertEqual(outer.bounceContentView.layer.sublayerTransform.m42, 0)
             scrollTo(range - 30)
             XCTAssertEqual(outer.collapseOffset, range - 30, accuracy: 0.5)
             checkBars()

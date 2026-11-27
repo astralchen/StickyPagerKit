@@ -196,6 +196,12 @@ final class SPTopBounceTests: XCTestCase {
         let delta = pager.topBounce.displacement
         XCTAssertEqual(pager.headerHost.convert(.zero, to: pager.view).y, delta, accuracy: 0.01)
         XCTAssertEqual(pager.tabBar.convert(.zero, to: pager.view).y, headerFrame.height + delta, accuracy: 0.01)
+        let point = pager.tabBar.convert(
+            CGPoint(x: pager.tabBar.bounds.midX, y: pager.tabBar.bounds.midY),
+            to: pager.view
+        )
+        let hit = try XCTUnwrap(pager.view.hitTest(point, with: nil))
+        XCTAssertTrue(hit === pager.tabBar || hit.isDescendant(of: pager.tabBar))
         pan.send(pager, state: .changed, y: 200)
         XCTAssertLessThan(pager.topBounce.displacement, delta)
         pan.send(pager, state: .ended)

@@ -96,6 +96,7 @@ final class SPPageReentrancyTests: XCTestCase {
             reducedLimit = true
             pager.maximumCachedPageCount = 1
         }
+        target.view.setNeedsLayout()
         pager.setSelectedIndex(0, animated: false)
         target.onLayout = nil
         XCTAssertTrue(reducedLimit)
@@ -117,9 +118,10 @@ final class SPPageReentrancyTests: XCTestCase {
                     return
                 }
                 XCTAssertFalse(insideSetter)
+                XCTAssertEqual(target.view.convert(target.view.bounds, to: pager.view).minY, pager.view.bounds.minY)
                 XCTAssertEqual(
-                    target.view.convert(target.view.bounds, to: pager.view).minY,
-                    pager.tabBar.frame.minY,
+                    target.additionalSafeAreaInsets.top + pager.view.safeAreaInsets.top,
+                    pager.tabBar.frame.maxY,
                     accuracy: 0.01
                 )
                 XCTAssertEqual(

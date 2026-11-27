@@ -44,7 +44,11 @@ final class SPPageViewportTests: XCTestCase {
                         XCTAssertEqual(bar.measurementCount, sizing == .fixed(60) ? 0 : 1)
                     }
                     for page in source.pages {
-                        XCTAssertEqual(page.additionalSafeAreaInsets.top, bar.bounds.height, accuracy: 0.01)
+                        XCTAssertEqual(
+                            page.additionalSafeAreaInsets.top,
+                            bar.frame.maxY - pager.view.safeAreaInsets.top,
+                            accuracy: 0.01
+                        )
                     }
                 }
             }
@@ -83,7 +87,7 @@ final class SPPageViewportTests: XCTestCase {
                             XCTAssertEqual(binding.position, collapse, accuracy: 1)
                             XCTAssertEqual(
                                 table.adjustedContentInset.top,
-                                collapse + pager.tabBar.bounds.height,
+                                220 + pager.tabBar.bounds.height,
                                 accuracy: 1
                             )
                             if count > 0 {

@@ -53,7 +53,13 @@ final class DemoLauncher: UIViewController {
         nestedButton.addAction(UIAction { [weak self] _ in
             self?.navigationController?.pushViewController(NestedDemoPager(), animated: true)
         }, for: .touchUpInside)
-        let entries = [button, systemButton, bounceButton, nestedButton]
+        let headerlessButton = UIButton(type: .system)
+        headerlessButton.setTitle("无 Header 分页", for: .normal)
+        headerlessButton.accessibilityIdentifier = "demo.openHeaderless"
+        headerlessButton.addAction(UIAction { [weak self] _ in
+            self?.navigationController?.pushViewController(HeaderlessDemoPager(), animated: true)
+        }, for: .touchUpInside)
+        let entries = [button, systemButton, bounceButton, nestedButton, headerlessButton]
         let stack = UIStackView(arrangedSubviews: entries)
         stack.axis = .vertical
         stack.alignment = .center

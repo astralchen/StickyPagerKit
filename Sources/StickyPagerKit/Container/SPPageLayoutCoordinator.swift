@@ -8,7 +8,7 @@ internal final class SPPageLayoutCoordinator {
         self.host = host
     }
 
-    /// 外层通过移动内层根视图承担未折叠距离，内层列表只叠加已折叠的 inset。
+    /// 内层继承外层的可见遮挡，并按共享折叠进度协调正文位置。
     struct SharedHeader: Equatable {
         let recordID: ObjectIdentifier
         let range: CGFloat
@@ -123,21 +123,16 @@ internal final class SPPageLayoutCoordinator {
             previousCollapseRange = l.collapseRange
             host.vertical.stopAnimation()
         }
-        // 页面铺满容器宽度并延伸至底边；安全区域由子页面的布局或自动滚动 inset 处理。
-        let pageFrame = SPPageGeometry.viewport(size: host.view.bounds.size, layout: l)
+        // 分页视口覆盖整个容器，子页内容通过安全区域避让上方遮挡。
+        let pageFrame = host.view.bounds
         let scrollRange = sharedHeader?.range ?? l.collapseRange
         let scrollRangeChanged = previousScrollRange != scrollRange
         previousScrollRange = scrollRange
-        var fullSize = pageFrame.size
-        if sharedHeader != nil, let outer = host.parent as? SPPageViewController {
-            // 父 Header 的逐帧移动会改变当前高度，但不应取消内层正在进行的手势或惯性。
-            fullSize.height = outer.pagingView.bounds.height - l.minimumHeaderHeight
-        }
-        let sizeChanged = fullSize != previousSize || l.tabBarHeight != previousTabBarHeight
+        let sizeChanged = pageFrame.size != previousSize || l.tabBarHeight != previousTabBarHeight
         if sizeChanged {
             host.selection.cancelPaging()
             host.vertical.stopAnimation()
-            previousSize = fullSize
+            previousSize = pageFrame.size
             previousTabBarHeight = l.tabBarHeight
         }
         let wasSuppressing = host.selection.suppressPaging
@@ -200,8 +195,9 @@ internal final class SPPageLayoutCoordinator {
         // 内容自适应导致 Header 增高时，沿用安全区域变化的吸顶契约，保留正文位置。
         host.vertical.updateCollapseRange(range, preservingCollapsed: wasCollapsed)
         previousCollapseRange = range
+        // 在本次配置变更中一并提交遮挡、inset 和正文偏移，再让 UIKit 结算视图布局。
+        layoutHeader(currentPageOnly: false)
         for record in host.records.values {
-            record.binding?.setRange(sharedHeader?.range ?? range)
             host.vertical.align(record)
         }
         host.view.setNeedsLayout()
@@ -234,7 +230,7 @@ internal final class SPPageLayoutCoordinator {
         )
         let wasLayingOut = isLayingOutPages
         isLayingOutPages = true
-        // 纵向滚动只移动当前页。候选页进入横向视口时再按共享 Header 布局。
+        // 纵向滚动只更新当前页的遮挡。候选页进入横向视口时再按共享 Header 布局。
         if currentPageOnly {
             if let index = host.selectedIndex, let record = host.currentRecord {
                 layoutPage(record, at: index, layout: l)
@@ -248,8 +244,6 @@ internal final class SPPageLayoutCoordinator {
             }
         }
         isLayingOutPages = wasLayingOut
-        host.bounceContentView.bringSubviewToFront(host.headerHost)
-        host.bounceContentView.bringSubviewToFront(host.storedTabBar)
     }
 
     /// 单页加载、重绑或再次显示时，仅同步该页。测量可能重入，测量后再解析当前索引。
@@ -272,7 +266,8 @@ internal final class SPPageLayoutCoordinator {
         guard let host else {
             return
         }
-        let inset = max(0, layout.collapseRange - host.vertical.collapseOffset)
+        let coveredTop = layout.headerHeight - host.vertical.collapseOffset + layout.tabBarHeight
+        let additionalTop = max(0, coveredTop - host.view.safeAreaInsets.top)
         if let child = record.controller as? SPPageViewController {
             child.pageLayout.sharedHeader = record.isPreparingBinding || record.nestedPager == nil ? nil :
                 SharedHeader(
@@ -282,12 +277,14 @@ internal final class SPPageLayoutCoordinator {
                 )
         }
         let updates = {
-            record.controller.view.frame = SPPageGeometry.pageFrame(
+            let frame = SPPageGeometry.pageFrame(
                 physicalIndex: self.physicalIndex(index),
-                viewport: host.pagingView.bounds.size,
-                top: inset
+                viewport: host.pagingView.bounds.size
             )
-            record.safeArea.setTopContribution(layout.tabBarHeight)
+            if record.controller.view.frame != frame {
+                record.controller.view.frame = frame
+            }
+            record.safeArea.setTopContribution(additionalTop)
             record.controller.view.layoutIfNeeded()
         }
         if let binding = record.binding {
@@ -295,7 +292,7 @@ internal final class SPPageLayoutCoordinator {
                 range: sharedHeader?.range ?? layout.collapseRange,
                 collapse: sharedHeader?.offset ?? host.vertical.collapseOffset,
                 root: record.controller.view,
-                topOcclusion: layout.tabBarHeight,
+                topOcclusion: coveredTop,
                 updates: updates
             )
         } else {

@@ -234,14 +234,15 @@ final class CompositionalGestureTests: XCTestCase {
 
     func testVerticalHeaderPagingAndPositionRestoration() throws {
         // 先在横向卡片上纵向拖动，验证正交滚动不会吞掉外层纵向手势。
-        let initialY = collection.frame.minY
+        let tabs = app.collectionViews["sp.tabBar.collection"]
+        let initialY = tabs.frame.minY
         drag(y: try sectionY(0), from: 0.5, to: 0.51, dy: -180)
         expectPage("compositional")
         _ = try trace()
-        XCTAssertLessThan(collection.frame.minY, initialY - 30)
+        XCTAssertLessThan(tabs.frame.minY, initialY - 30)
         collection.swipeUp()
         XCTAssertTrue((status.value as? String)?.contains("progress=1.00") == true)
-        XCTAssertEqual(collection.frame.minY, app.collectionViews["sp.tabBar.collection"].frame.minY, accuracy: 1)
+        XCTAssertEqual(collection.frame.minY, app.windows.firstMatch.frame.minY, accuracy: 1)
         let before = try XCTUnwrap(geometry()["position"])
         XCTAssertGreaterThan(before, 150)
         // 组合布局位于两个列表页之间，两侧均须用真实拖动越过半页并完整返回。
@@ -259,12 +260,13 @@ final class CompositionalGestureTests: XCTestCase {
         }
         XCTAssertTrue((status.value as? String)?.contains("progress=0.00") == true)
         // Header 展开后容器的弹性回位仍可能进行中；验证回位结束时的窗口坐标。
-        let settled = NSPredicate { [self] _, _ in abs(collection.frame.minY - initialY) <= 1 }
+        let settled = NSPredicate { _, _ in abs(tabs.frame.minY - initialY) <= 1 }
         XCTAssertEqual(
             XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: settled, object: nil)], timeout: 5),
             .completed
         )
-        XCTAssertEqual(collection.frame.minY, initialY, accuracy: 1)
+        XCTAssertEqual(tabs.frame.minY, initialY, accuracy: 1)
+        XCTAssertEqual(collection.frame.minY, app.windows.firstMatch.frame.minY, accuracy: 1)
     }
 
     func testHorizontalPositionsSurviveTabRoundTrip() throws {

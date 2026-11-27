@@ -111,6 +111,8 @@ internal final class SPPageSafeArea {
             let previous = internalWriteDepth
             internalWriteDepth = notificationDepth + 1
             controller.additionalSafeAreaInsets = insets
+            // 缓存页也要在下次 appearance 前完成本次安全区域对应的内部布局。
+            controller.viewIfLoaded?.setNeedsLayout()
             internalWriteDepth = previous
         }
     }

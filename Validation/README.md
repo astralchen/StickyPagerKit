@@ -1,10 +1,35 @@
 # StickyPagerKit 验证记录
 
-验证日期：2026-10-15 至 2026-11-26。范围为首版框架、Demo 和本仓库测试。各次结果与运行时源码 SHA-256 绑定；工程迁移前后的结果分别记录。
+验证日期：2026-10-15 至 2026-11-27。范围为首版框架、Demo 和本仓库测试。各次结果与运行时源码 SHA-256 绑定；工程迁移前后的结果分别记录。
 
 各节的源码一致性、提交状态和未覆盖范围均以对应验证阶段结束时为准。`Validation/Results/` 与 `Validation/Products/` 中的原始证据保留在本地忽略目录，不随 Git 提交分发。
 
 阶段导航：[SPTabBar P0～P4 契约与验收索引](SPTabBar-Contract-Acceptance.md)；[P5C2～P5C4 实验归档](Experiments/P5C2-P5C4/README.md)。历史节中的旧文件路径和当时提交状态保持原样，迁移后的文件位置见归档来源清单。
+
+## 2026-11-27 连续切页 96 次的 UIKit 布局反馈循环
+
+在 iPhone 18 Pro、iOS 27.2 Simulator、Debug 的 UIKit application host 上，原始同步用例覆盖 LTR／RTL、两种标签尺寸来源、两种内容高度和六个栏高。每种组合连续切换到页 1 再返回页 0，共 96 次。移除了上一阶段在组合之间加入的等待。修复前后均保留原有几何、缓存位置和标签尺寸断言。
+
+| 对照 | 结果 |
+| --- | --- |
+| 恢复原用例，保留旧实现 | 断言通过，控制台记录 26 次反馈循环，诊断门禁失败。[复现摘要](Results/full-child-feedback-baseline/summary.json) |
+| 仅把分页宿主改为内容总宽 | 反馈循环消失，但缓存页顶部安全区域和横向安全区域两项测试失败，已撤回这项实验。[对照摘要](Results/full-child-feedback-content/summary.json) |
+| 在栏高配置变更中同步提交遮挡、inset 和正文位置 | 8 项聚焦测试通过，反馈循环为 0，日志仍记录 30 条父控制器布局失效。[对照摘要](Results/full-child-feedback-config/summary.json) |
+| 同时在无动画切页定位后结算目标页的新视口 | 29 项聚焦测试通过。原始用例再独立重复 10 轮，每轮连续切页 96 次，10 轮全部通过。两轮验证的反馈循环和日志中的父控制器布局失效均为 0。[聚焦摘要](Results/full-child-feedback-settle/summary.json) · [10 轮逐次日志](Results/full-child-feedback-repeat/xcodebuild.log) |
+
+LLDB 捕获了两条读取路径。旧实现先用新折叠范围对齐列表，随后在父控制器的 `viewDidLayoutSubviews` 中按新栏高更改 `contentOffset`。UIKit 在 setter 内计算原生纵向滚动指示器的有效边距，读取 `_UICornerProvider`，使父控制器的布局回调订阅了这项几何。切页后 UIKit 在布局前更新几何，引发重复失效。第二条路径来自无动画横向定位。该路径跳过了普通滚动回调中的可见页结算，下一次父布局强制布局子页时，UIKit 才更新其安全区域并调整列表偏移，再次读取同一类几何。[栏高变更的读取栈](Results/full-child-feedback-baseline/access-stack.log) · [UIKit 失效栈](Results/full-child-feedback-baseline/invalidate-stack.log) · [目标页安全区域的读取栈](Results/full-child-feedback-baseline/config-inside-stack.log)
+
+终态 235/235 项相关库测试与 3/3 项 Demo UI 测试通过，无跳过，四类运行时诊断均为 0，源码指纹一致。UI 用例覆盖无 Header 切页、固定控件随标签栏移动，以及标签附件增高后恢复。原始压力用例所在文件与修复前复现时的 SHA-256 相同。本次专项验证使用 iPhone 模拟器，未重跑真机、iPad、iOS 15 或 Release。[库回归摘要](Results/full-child-feedback-library/summary.json) · [Demo UI 摘要](Results/full-child-feedback-demo/summary.json)
+
+## 2026-11-27 全尺寸子页与无 Header 分页
+
+- iOS 27.2、Xcode 27.2 Debug。窗口测试检查根视图四边、可见 Header 和标签栏的安全区域贡献、正文首行位置，以及业务 inset 的恢复。Demo 首页新增「无 Header 分页」，可在导航栏下切换固定说明与列表。
+- 首轮发现缓存页的附加安全区域已更新，但 UIKit 仍可能沿用展开时的布局；整体回弹也可能改变继承的顶部安全区域。改为统一按分页视口挂载子页，并通过呈现宿主的子层平移展示整体回弹后，17 项聚焦回归通过。[首轮库测试](Results/full-child-focus-01/summary.json) · [修复后聚焦日志](Results/full-child-viewport-05/xcodebuild.log)
+- 首轮完整 Demo 选择集共 29 项，26 项通过，3 项失败。组合布局的回位断言仍使用旧的页面顶边；无 Header 页在滚动后的高度仅有浮点尾差。系统容器的 50 pt 拖动实际使列表移动 40 pt，松手速度约为 0.276，UIKit 把目标偏移从 −224 pt 设为 −160 pt，最终到达吸顶位置。几何用例改用低速短拖来检查部分折叠。5 项嵌套分页真实手势和 Demo 单元测试在此轮通过。[Demo 首轮摘要](Results/full-child-demo-06/summary.json)
+- 系统容器复测通过了展开、部分折叠和吸顶的断言。切换到长列表后，XCTest 同时匹配两张标识为 `demo.list` 的表，因此末行断言改为读取窗口中央的当前页。[复测日志](Results/full-child-demo-08/xcodebuild.log)
+- 在同一次主线程调用中连续切页 96 次并反复更改栏高，235 项库测试断言全部通过，UIKit 针对 `_UICornerProvider` 记录了 26 条布局反馈循环诊断。单独运行同一压力用例可重现。该阶段曾按每组 12 次切页等待 UIKit 提交。后续排查已移除等待，恢复原始同步用例，结果见上节。[首轮诊断](Results/full-child-library-07/summary.json) · [独立复现](Results/full-child-library-10/focus.log)
+- iPhone 18 Pro 模拟器终态：235/235 项相关库测试、31/31 项 Demo 测试通过，均无跳过，四类运行时诊断均为 0。覆盖导航栏下的无 Header 分页、有 Header 时的展开／部分折叠／吸顶、普通控件和自动滚动 inset、横竖屏、嵌套分页 LTR／RTL、长列表末项、回弹和标签附件变高。库测试源码指纹一致；Demo 构建后仅调整了独立库测试的切页分组。[库测试摘要](Results/full-child-library-12/summary.json) · [Demo 摘要](Results/full-child-demo-11/summary.json)
+- iPad Pro 11 英寸（M5）模拟器：无 Header 分页与系统容器两项 UI 测试均通过，0 跳过，四类运行时诊断均为 0，源码指纹一致。834 × 1210 pt 窗口内，组件标签栏顶部从 234 pt 经过 195 pt 折叠到导航栏底边 140 pt。覆盖了 iPad 顶部系统标签栏和长列表末行。本次未运行真机、iOS 15 或 Release 配置。[iPad 摘要](Results/full-child-ipad-13/summary.json)
 
 ## 2026-11-26 Duo 内层「空列表」横滑到外层「其他」
 

@@ -2,27 +2,14 @@ import UIKit
 
 @MainActor
 internal final class SPPagingScrollView: UIScrollView, UIGestureRecognizerDelegate {
-    /// 嵌套子页沿用分页内容坐标，UIKit 按当前可见视口布局列表的滚动指示器。
+    /// 保留分页内容坐标，同时让 UIKit 按当前可见视口传播安全区域和布局滚动指示器。
     private var pagesView: UIView?
 
-    func hostsPage(_ page: UIView) -> Bool {
-        guard let host = page.superview else {
-            return false
-        }
-        return host === self || host === pagesView
-    }
-
-    func mountPage(_ page: UIView, inViewport: Bool) {
-        guard inViewport else {
-            if page.superview !== self {
-                addSubview(page)
-                removeEmptyPagesViewport()
-            }
-            return
-        }
+    func mountPage(_ page: UIView) {
         if pagesView == nil {
             let viewport = UIView()
             viewport.autoresizesSubviews = false
+            viewport.clipsToBounds = true
             pagesView = viewport
             insertSubview(viewport, at: 0)
             updatePagesViewport()

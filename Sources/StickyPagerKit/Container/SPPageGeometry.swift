@@ -22,25 +22,16 @@ internal enum SPPageGeometry {
         return value
     }
 
-    static func viewport(size: CGSize, layout: SPPageLayout) -> CGRect {
-        CGRect(
-            x: 0,
-            y: layout.minimumHeaderHeight,
-            width: size.width,
-            height: max(0, size.height - layout.minimumHeaderHeight)
-        )
-    }
-
     static func physicalIndex(_ logical: Int, count: Int, isRTL: Bool) -> CGFloat {
         CGFloat(isRTL ? count - 1 - logical : logical)
     }
 
-    static func pageFrame(physicalIndex: CGFloat, viewport: CGSize, top: CGFloat) -> CGRect {
+    static func pageFrame(physicalIndex: CGFloat, viewport: CGSize) -> CGRect {
         CGRect(
             x: physicalIndex * viewport.width,
-            y: top,
+            y: 0,
             width: viewport.width,
-            height: max(0, viewport.height - top)
+            height: viewport.height
         )
     }
 }

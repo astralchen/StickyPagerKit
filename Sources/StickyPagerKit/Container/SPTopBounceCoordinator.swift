@@ -275,13 +275,14 @@ internal final class SPTopBounceCoordinator: NSObject, UIGestureRecognizerDelega
         if host.pageLayout.sharedHeader != nil, let outer = host.parent as? SPPageViewController,
            outer.currentRecord?.nestedPager === host {
             // 当前叶页决定回弹归属；整体回弹只移动最外层呈现层，两排标签保持相接。
-            host.bounceContentView.transform = .identity
+            host.bounceContentView.layer.sublayerTransform = CATransform3DIdentity
             outer.topBounce.applyPresentation()
             return
         }
         let nested = host.currentRecord?.nestedPager
         let offset = nested?.pageLayout.sharedHeader == nil ? 0 : nested?.topBounce.displacement ?? 0
-        host.bounceContentView.transform = CGAffineTransform(translationX: 0, y: displacement + offset)
+        // 只平移子层。呈现宿主的布局位置固定，UIKit 会保留全尺寸子页继承的安全区域。
+        host.bounceContentView.layer.sublayerTransform = CATransform3DMakeTranslation(0, displacement + offset, 0)
     }
 
     private func stopLink() {

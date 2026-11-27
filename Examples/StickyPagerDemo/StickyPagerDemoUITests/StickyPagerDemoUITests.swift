@@ -420,18 +420,19 @@ final class StickyPagerDemoUITests: XCTestCase {
         let window = app.windows.firstMatch.frame
         let frame = table.frame.intersection(window)
         let bottom = min(frame.maxY, status.frame.minY - 24)
-        let height = bottom - frame.minY
+        let top = max(frame.minY, app.collectionViews["sp.tabBar.collection"].frame.maxY)
+        let height = bottom - top
         XCTAssertGreaterThan(height, 100, "列表应保留可用于真实拖动的可见区域")
         let safe = horizontalSafeInsets()
         let x = (window.minX + safe.left + window.maxX - safe.right) / 2
         let origin = app.windows.firstMatch.coordinate(withNormalizedOffset: .zero)
         let start = origin.withOffset(CGVector(
             dx: x - window.minX,
-            dy: frame.minY + height * (up ? 0.85 : 0.15) - window.minY
+            dy: top + height * (up ? 0.85 : 0.15) - window.minY
         ))
         let end = origin.withOffset(CGVector(
             dx: x - window.minX,
-            dy: frame.minY + height * (up ? 0.15 : 0.85) - window.minY
+            dy: top + height * (up ? 0.15 : 0.85) - window.minY
         ))
         print("LIST TOUCH: frame=\(frame), status=\(status.frame), bottom=\(bottom), x=\(x)")
         start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.2)
@@ -516,9 +517,9 @@ final class StickyPagerDemoUITests: XCTestCase {
         XCTAssertEqual(page.frame.width, window.width, accuracy: 1, file: file, line: line)
         XCTAssertEqual(
             page.frame.minY,
-            app.collectionViews["sp.tabBar.collection"].frame.minY,
+            window.minY,
             accuracy: 1,
-            "页面根视图顶部应始终与当前标签栏顶部对齐",
+            "页面根视图顶部应始终与容器顶部对齐",
             file: file,
             line: line
         )
@@ -597,7 +598,7 @@ final class StickyPagerDemoUITests: XCTestCase {
         XCTAssertEqual(viewport.minY, app.navigationBars.firstMatch.frame.maxY, accuracy: 1)
         XCTAssertEqual(tab.frame.minY, viewport.minY + verticalInset, accuracy: 1)
         XCTAssertEqual(tab.frame.maxY, viewport.maxY - verticalInset, accuracy: 1)
-        XCTAssertEqual(table.frame.minY, viewport.minY, accuracy: 1)
+        XCTAssertEqual(table.frame.minY, app.windows.firstMatch.frame.minY, accuracy: 1)
         XCTAssertEqual(table.frame.minX, app.windows.firstMatch.frame.minX, accuracy: 1)
         XCTAssertEqual(table.frame.width, app.windows.firstMatch.frame.width, accuracy: 1)
         assertListSafeArea()
@@ -605,7 +606,7 @@ final class StickyPagerDemoUITests: XCTestCase {
     }
 
     /// 使用真实触摸覆盖展开、部分折叠和吸顶；短列表不会改变原列表保存的正文位置。
-    private func verifyRootFollowsHeaderInCurrentWindow() {
+    private func verifyRootFillsCurrentWindowDuringCollapse() {
         select(2); expect("page=short")
         let table = app.tables["demo.list"]
         table.swipeDown(); expect("progress=0.00")
@@ -663,7 +664,7 @@ final class StickyPagerDemoUITests: XCTestCase {
             XCTAssertTrue(app.buttons["demo.accessory.search"].isHittable)
             XCTAssertTrue(app.buttons["demo.accessory.more"].isHittable)
         }
-        verifyRootFollowsHeaderInCurrentWindow()
+        verifyRootFillsCurrentWindowDuringCollapse()
         assertPinnedList(position: initialPosition)
         for delta: CGVector in [CGVector(dx: 160, dy: 120), CGVector(dx: -80, dy: -60)] {
             let before = app.windows.firstMatch.frame
@@ -676,7 +677,7 @@ final class StickyPagerDemoUITests: XCTestCase {
                 rtl: rtl,
                 expectedPage: "list"
             ); assertPinnedList(position: initialPosition)
-            verifyRootFollowsHeaderInCurrentWindow()
+            verifyRootFillsCurrentWindowDuringCollapse()
             assertPinnedList(position: initialPosition)
         }
         // 重新触摸必须仍可滚动，切回后保存该次滚动的位置。
@@ -686,7 +687,7 @@ final class StickyPagerDemoUITests: XCTestCase {
         XCTAssertGreaterThan(moved, initialPosition + 50)
         restoreFullScreen()
         assertPinnedList(position: moved); recordWindow("恢复全屏")
-        verifyRootFollowsHeaderInCurrentWindow()
+        verifyRootFillsCurrentWindowDuringCollapse()
         assertPinnedList(position: moved)
     }
 
@@ -1034,7 +1035,7 @@ final class StickyPagerDemoUITests: XCTestCase {
         expect("progress=1.00")
         XCUIApplication(bundleIdentifier: "com.apple.Preferences").activate()
         arrangeSideBySide()
-        verifyRootFollowsHeaderInCurrentWindow()
+        verifyRootFillsCurrentWindowDuringCollapse()
     }
 
     func testSystemSplitRowBoundaryPosition() throws {
@@ -1249,7 +1250,7 @@ final class StickyPagerDemoUITests: XCTestCase {
             select(0); expect("page=grid"); assertGridCellsSafeArea()
             select(1); expect("page=list"); assertPinnedList(position: initialPosition)
             recordWindow("系统分屏-\(rtl ? "rtl" : "ltr")-\(orientation.rawValue)")
-            verifyRootFollowsHeaderInCurrentWindow()
+            verifyRootFillsCurrentWindowDuringCollapse()
             assertPinnedList(position: initialPosition)
         }
     }
@@ -1358,7 +1359,7 @@ final class StickyPagerDemoUITests: XCTestCase {
         let plain = app.staticTexts["demo.plain"]
         plain.swipeDown(); expect("progress=0.00")
         XCTAssertEqual(header.frame.minY, app.frame.minY, accuracy: 1)
-        XCTAssertEqual(plain.frame.minY, app.buttons["sp.tab.4"].frame.minY, accuracy: 1)
+        XCTAssertEqual(plain.frame.minY, app.windows.firstMatch.frame.minY, accuracy: 1)
         app.buttons["demo.header"].tap(); expect("header=controller")
         XCTAssertEqual(header.frame.minY, app.frame.minY, accuracy: 1)
         app.buttons["demo.height"].tap(); expect("height=300")
@@ -1381,9 +1382,9 @@ final class StickyPagerDemoUITests: XCTestCase {
             )
             XCTAssertEqual(
                 app.tables["demo.list"].frame.minY,
-                tab.frame.minY,
+                app.windows.firstMatch.frame.minY,
                 accuracy: 1,
-                "列表视口顶部应与标签栏顶部对齐",
+                "列表视口顶部应与容器顶部对齐",
                 file: file,
                 line: line
             )
@@ -1488,11 +1489,11 @@ final class StickyPagerDemoUITests: XCTestCase {
         expect("progress=1.00")
         let tab = app.buttons["sp.tab.4"]
         XCTAssertEqual(tab.frame.minY, app.navigationBars.firstMatch.frame.maxY, accuracy: 1)
-        XCTAssertEqual(plain.frame.minY, tab.frame.minY, accuracy: 1)
+        XCTAssertEqual(plain.frame.minY, app.windows.firstMatch.frame.minY, accuracy: 1)
         XCTAssertEqual(plain.frame.maxY, app.windows.firstMatch.frame.maxY, accuracy: 1)
         plain.swipeUp(); expect("progress=1.00")
         plain.swipeDown(); expect("progress=0.00")
-        XCTAssertEqual(plain.frame.minY, tab.frame.minY, accuracy: 1)
+        XCTAssertEqual(plain.frame.minY, app.windows.firstMatch.frame.minY, accuracy: 1)
         XCTAssertEqual(plain.frame.maxY, app.windows.firstMatch.frame.maxY, accuracy: 1)
         plain.swipeDown(); expect("progress=0.00")
 
@@ -2465,7 +2466,7 @@ final class StickyPagerDemoUITests: XCTestCase {
             rotate(to: orientation)
             expect("page=list"); expect("progress=1.00")
             XCTAssertEqual(app.buttons["sp.tab.1"].frame.minY, app.navigationBars.firstMatch.frame.maxY, accuracy: 1)
-            XCTAssertEqual(app.tables["demo.list"].frame.minY, app.buttons["sp.tab.1"].frame.minY, accuracy: 1)
+            XCTAssertEqual(app.tables["demo.list"].frame.minY, app.windows.firstMatch.frame.minY, accuracy: 1)
             assertListSafeArea()
         }
         // Duo 旋转后 App 锚点可能不投递边缘触摸；使用实际窗口，并核对新输入确实进入窗口。
@@ -2550,7 +2551,7 @@ final class StickyPagerDemoUITests: XCTestCase {
             expect("progress=1.00")
             XCTAssertTrue(table.staticTexts["内容 1"].isHittable)
             XCTAssertTrue(table.staticTexts["内容 3"].isHittable)
-            XCTAssertEqual(table.frame.minY, app.navigationBars.firstMatch.frame.maxY, accuracy: 1)
+            XCTAssertEqual(table.frame.minY, app.windows.firstMatch.frame.minY, accuracy: 1)
             let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
             attachment.name = "吸顶短列表-方向\(orientation.rawValue)"
             attachment.lifetime = .keepAlways

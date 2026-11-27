@@ -332,21 +332,6 @@ open class SPPageViewController: UIViewController, UIScrollViewDelegate, UIGestu
         }
     }
 
-    open override func didMove(toParent parent: UIViewController?) {
-        super.didMove(toParent: parent)
-        // 被业务保留的分页可能反复嵌入和独立使用；缓存页与新加载的页采用同一挂载规则。
-        for record in records.values {
-            let page = record.controller
-            if page.parent === self, let root = page.viewIfLoaded, pagingView.hostsPage(root) {
-                mountPageView(root, for: page)
-            }
-        }
-    }
-
-    private func mountPageView(_ root: UIView, for controller: UIViewController) {
-        pagingView.mountPage(root, inViewport: parent is SPPageViewController || controller is SPPageViewController)
-    }
-
     @discardableResult internal func loadPage(
         _ index: Int,
         initialBindingSelection: SPScrollViewBinding? = nil
@@ -406,7 +391,7 @@ open class SPPageViewController: UIViewController, UIScrollViewDelegate, UIGestu
                 store.setBindingSelection(SPScrollViewBindingSelection(selection), for: id)
             }
         }
-        mountPageView(root, for: controller)
+        pagingView.mountPage(root)
         pageLayout.layoutPage(record, at: layoutIndex, layout: pageLayout.effectiveLayout)
         guard records[id] === record else {
             return nil
@@ -450,7 +435,7 @@ open class SPPageViewController: UIViewController, UIScrollViewDelegate, UIGestu
             return nil
         }
         vertical.bind(record)
-        // 首次绑定后同步页面位移和滚动 inset；根视图与标签栏顶部对齐，内容避让标签栏。
+        // 首次绑定后同步页面安全区域和滚动 inset。
         pageLayout.layoutPage(record)
         guard records[id] === record, identifiers.contains(id) else {
             return nil
