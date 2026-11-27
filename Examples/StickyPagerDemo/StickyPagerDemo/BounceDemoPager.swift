@@ -4,6 +4,7 @@ import StickyPagerKit
 private extension SPTopBounceBehavior {
     var menuTitle: String {
         switch self {
+        case .automatic: "自动回弹"
         case .container: "容器回弹"
         case .page: "页面回弹"
         }
@@ -13,7 +14,8 @@ private extension SPTopBounceBehavior {
 /// 顶部回弹演示；显示帧指标仅用于真实触摸回归，不驱动被测交互。
 @MainActor
 final class BounceDemoPager: SPPageViewController, SPPageViewControllerDataSource {
-    private let names = ["整体长列表", "页面刷新", "短列表", "空列表", "普通页", "固定控件"]
+    var showsHeader = true
+    private let names = ["长列表", "页面刷新", "短列表", "空列表", "普通页", "固定控件"]
     private let metrics = BounceMetricsLabel()
     private var link: CADisplayLink?
     private let frameTarget = BounceFrameTarget()
@@ -27,15 +29,17 @@ final class BounceDemoPager: SPPageViewController, SPPageViewControllerDataSourc
         if ProcessInfo.processInfo.arguments.contains("--rtl") {
             view.semanticContentAttribute = .forceRightToLeft
         }
-        title = "顶部回弹"
+        title = showsHeader ? "顶部回弹" : "无 Header 回弹"
         dataSource = self
-        let header = UILabel()
-        header.text = "下拉体验整体回弹"
-        header.textAlignment = .center
-        header.backgroundColor = .secondarySystemBackground
-        header.accessibilityIdentifier = "bounce.header"
-        headerView = header
-        layout = SPPageLayout(headerHeight: 260)
+        if showsHeader {
+            let header = UILabel()
+            header.text = "下拉体验整体回弹"
+            header.textAlignment = .center
+            header.backgroundColor = .secondarySystemBackground
+            header.accessibilityIdentifier = "bounce.header"
+            headerView = header
+            layout = SPPageLayout(headerHeight: 260)
+        }
         metrics.accessibilityIdentifier = "bounce.metrics"
         metrics.isAccessibilityElement = true
         metrics.font = .preferredFont(forTextStyle: .caption1)
@@ -54,7 +58,7 @@ final class BounceDemoPager: SPPageViewController, SPPageViewControllerDataSourc
     isolated deinit { link?.invalidate() }
 
     private func makeModeMenu() -> UIMenu {
-        let modes: [SPTopBounceBehavior] = [.container, .page]
+        let modes: [SPTopBounceBehavior] = [.automatic, .container, .page]
         let choices = UIDeferredMenuElement.uncached { [weak self] completion in
             guard let self else {
                 completion([])
@@ -107,17 +111,18 @@ final class BounceDemoPager: SPPageViewController, SPPageViewControllerDataSourc
     }
 
     fileprivate func sample() {
-        guard let headerView, let window = view.window else {
+        guard let window = view.window else {
             return
         }
-        let delta = headerView.convert(.zero, to: view).y
+        let tabTop = tabBar.convert(.zero, to: view).y
+        let delta = headerView?.convert(.zero, to: view).y ?? (tabTop - view.safeAreaInsets.top)
         let page = children.compactMap { $0 as? BounceDemoPage }.first { $0.index == selectedIndex }
         let q = page?.scroll.map { $0.contentOffset.y + $0.adjustedContentInset.top } ?? 0
         peakContainer = max(peakContainer, delta)
         peakList = max(peakList, -q)
         if delta > 1 {
             frames += 1
-            let tabDelta = tabBar.convert(.zero, to: view).y - layout.headerHeight
+            let tabDelta = tabTop - tabBar.frame.minY
             maximumMismatch = max(maximumMismatch, abs(tabDelta - delta), abs(q))
         }
         let orientation: UIInterfaceOrientation
@@ -140,7 +145,7 @@ final class BounceDemoPager: SPPageViewController, SPPageViewControllerDataSourc
         if let data = try? JSONSerialization.data(withJSONObject: values, options: [.sortedKeys]) {
             metrics.accessibilityValue = String(decoding: data, as: UTF8.self)
         }
-        metrics.text = topBounceBehavior == .container ? "默认：容器回弹\n页面刷新页独立覆盖" : "默认：页面回弹\n遵循列表原生配置"
+        metrics.text = "\(title ?? "")\n页面刷新页独立覆盖"
         metrics.sizeToFit()
     }
 }

@@ -48,12 +48,20 @@ final class DemoLauncher: UIViewController {
         bounceButton.addAction(UIAction { [weak self] _ in
             self?.navigationController?.pushViewController(BounceDemoPager(), animated: true)
         }, for: .touchUpInside)
+        let noHeaderButton = UIButton(type: .system)
+        noHeaderButton.setTitle("无 Header 回弹演示", for: .normal)
+        noHeaderButton.accessibilityIdentifier = "demo.openBounceWithoutHeader"
+        noHeaderButton.addAction(UIAction { [weak self] _ in
+            let pager = BounceDemoPager()
+            pager.showsHeader = false
+            self?.navigationController?.pushViewController(pager, animated: true)
+        }, for: .touchUpInside)
         let nestedButton = UIButton(type: .system)
         nestedButton.setTitle("双层分页演示", for: .normal)
         nestedButton.addAction(UIAction { [weak self] _ in
             self?.navigationController?.pushViewController(NestedDemoPager(), animated: true)
         }, for: .touchUpInside)
-        let entries = [button, systemButton, bounceButton, nestedButton]
+        let entries = [button, systemButton, bounceButton, noHeaderButton, nestedButton]
         let stack = UIStackView(arrangedSubviews: entries)
         stack.axis = .vertical
         stack.alignment = .center

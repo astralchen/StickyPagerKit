@@ -11,6 +11,7 @@ final class TopBounceGestureTests: XCTestCase {
     private func verify(
         page: Int,
         container: Bool,
+        withoutHeader: Bool = false,
         disabled: Bool = false,
         rtl: Bool = false,
         area: String = "list",
@@ -21,7 +22,7 @@ final class TopBounceGestureTests: XCTestCase {
         continueAfterFailure = false
         UITestOrientation.set(.portrait)
         let app = XCUIApplication()
-        app.launchArguments = ["--open-bounce"]
+        app.launchArguments = withoutHeader ? [] : ["--open-bounce"]
         if disabled {
             app.launchArguments.append("--bounce-disabled")
         }
@@ -30,6 +31,12 @@ final class TopBounceGestureTests: XCTestCase {
         }
         app.launch()
         defer { app.terminate() }
+        if withoutHeader {
+            let entry = app.buttons["demo.openBounceWithoutHeader"]
+            XCTAssertTrue(entry.waitForExistence(timeout: 10))
+            entry.tap()
+            XCTAssertFalse(app.staticTexts["bounce.header"].exists)
+        }
         let tab = app.buttons["sp.tab.\(page)"]
         XCTAssertTrue(app.buttons["sp.tab.0"].waitForExistence(timeout: 10))
         if rtl {
@@ -55,9 +62,11 @@ final class TopBounceGestureTests: XCTestCase {
             }
             let containerMode = menuOption("容器回弹")
             let pageMode = menuOption("页面回弹")
-            XCTAssertEqual(modeButton.label, "容器回弹")
+            let automaticMode = menuOption("自动回弹")
+            XCTAssertEqual(modeButton.label, "自动回弹")
             modeButton.tap()
-            XCTAssertTrue(containerMode.isSelected)
+            XCTAssertTrue(automaticMode.isSelected)
+            XCTAssertFalse(containerMode.isSelected)
             XCTAssertFalse(pageMode.isSelected)
             pageMode.tap()
             XCTAssertEqual(modeButton.label, "页面回弹")
@@ -117,6 +126,14 @@ final class TopBounceGestureTests: XCTestCase {
         attachment.name = "回弹终态"
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+
+    func testAutomaticListWithoutHeader() throws {
+        try verify(page: 0, container: false, withoutHeader: true)
+    }
+
+    func testAutomaticPlainPageWithoutHeader() throws {
+        try verify(page: 4, container: true, withoutHeader: true)
     }
 
     func testDownwardDecelerationUsesContainer() throws {

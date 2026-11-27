@@ -125,7 +125,7 @@ final class SPTopBounceTests: XCTestCase {
 
     func testPolicyPrecedenceAndUnknownIdentifierDoNotLoadPages() {
         mount()
-        XCTAssertEqual(pager.topBounceBehavior, .container)
+        XCTAssertEqual(pager.topBounceBehavior, .automatic)
         XCTAssertEqual(pager.effectiveTopBounceBehavior, .container)
         source.behaviors[0] = .page
         pager.reloadData()
@@ -141,6 +141,43 @@ final class SPTopBounceTests: XCTestCase {
         XCTAssertEqual(pager.effectiveTopBounceBehavior, .page)
         source.behaviors = [:]
         pager.reloadData()
+        XCTAssertEqual(pager.effectiveTopBounceBehavior, .container)
+    }
+
+    func testAutomaticWithoutHeaderUsesCurrentBindingAndDistinguishesInheritance() throws {
+        mount(header: false)
+        let scroll = try XCTUnwrap(pager.currentScrollView)
+        scroll.contentSize = .zero
+        scroll.bounces = false
+        XCTAssertEqual(pager.effectiveTopBounceBehavior, .page)
+        pager.setScrollViewBinding(.explicit(scroll), forPageAt: 0)
+        XCTAssertEqual(pager.effectiveTopBounceBehavior, .page)
+        pager.topBounceBehavior = .container
+        source.behaviors[0] = .automatic
+        pager.reloadData()
+        XCTAssertEqual(pager.effectiveTopBounceBehavior, .page)
+        pager.setTopBounceBehavior(.container, forPageIdentifier: 0)
+        XCTAssertEqual(pager.effectiveTopBounceBehavior, .container)
+        source.behaviors[0] = .container
+        pager.reloadData()
+        pager.setTopBounceBehavior(.automatic, forPageIdentifier: 0)
+        XCTAssertEqual(pager.effectiveTopBounceBehavior, .page)
+        pager.setTopBounceBehavior(nil, forPageIdentifier: 0)
+        XCTAssertEqual(pager.effectiveTopBounceBehavior, .container)
+    }
+
+    func testAutomaticPlainPageReevaluatesAfterDiscoveryAndUnbinding() throws {
+        mount(plain: true, header: false)
+        let root = try XCTUnwrap(pager.currentRecord?.controller.view)
+        XCTAssertEqual(pager.effectiveTopBounceBehavior, .container)
+        let scroll = UIScrollView(frame: root.bounds)
+        root.addSubview(scroll)
+        pager.rediscoverScrollView(forPageAt: 0)
+        XCTAssertTrue(pager.currentScrollView === scroll)
+        XCTAssertEqual(pager.effectiveTopBounceBehavior, .page)
+        pager.setScrollViewBinding(.unbound, forPageAt: 0)
+        XCTAssertEqual(pager.effectiveTopBounceBehavior, .page)
+        pager.headerViewController = UIViewController()
         XCTAssertEqual(pager.effectiveTopBounceBehavior, .container)
     }
 
@@ -220,7 +257,7 @@ final class SPTopBounceTests: XCTestCase {
 
     func testPlainPageWithoutHeaderCanBounceAndSelectionClearsTemporaryState() {
         mount(plain: true, header: false)
-        pager.topBounceBehavior = .container
+        XCTAssertEqual(pager.effectiveTopBounceBehavior, .container)
         let pan = BouncePan()
         pan.send(pager, state: .began)
         pan.send(pager, state: .changed, y: 160)

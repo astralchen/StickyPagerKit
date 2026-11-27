@@ -4,6 +4,36 @@ import XCTest
 
 @MainActor
 final class SPNestedPagerTests: XCTestCase {
+    func testAutomaticBounceUsesActualOuterHeaderEvenWithZeroCollapseRange() {
+        let window = SPTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        let outer = SPPageViewController()
+        let inner = SPPageViewController()
+        let list = UIViewController()
+        list.view = UIScrollView()
+        let leaves = NestedPages([list, UIViewController()])
+        let pages = NestedPages([inner])
+        outer.dataSource = pages
+        inner.dataSource = leaves
+        window.rootViewController = outer
+        window.showForTesting()
+        defer { window.closeForTesting() }
+        outer.reloadData()
+        inner.reloadData()
+        window.layoutIfNeeded()
+        XCTAssertNotNil(inner.pageLayout.sharedHeader)
+        XCTAssertEqual(inner.effectiveTopBounceBehavior, .page)
+        outer.headerView = UIView()
+        outer.layout = SPPageLayout(headerHeight: 80, minimumHeaderHeight: 80)
+        window.layoutIfNeeded()
+        XCTAssertEqual(inner.pageLayout.scrollRange, 0)
+        XCTAssertEqual(inner.effectiveTopBounceBehavior, .container)
+        outer.headerView = nil
+        window.layoutIfNeeded()
+        XCTAssertEqual(inner.effectiveTopBounceBehavior, .page)
+        inner.setSelectedIndex(1, animated: false)
+        XCTAssertEqual(inner.effectiveTopBounceBehavior, .container)
+    }
+
     func testRetainedPagerReusesCachedPagesAfterLeavingOuterPager() throws {
         let window = SPTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
         let outer = SPPageViewController()

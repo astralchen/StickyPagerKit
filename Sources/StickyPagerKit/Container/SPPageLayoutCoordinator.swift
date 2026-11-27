@@ -55,7 +55,7 @@ internal final class SPPageLayoutCoordinator {
         return SPPageGeometry.effectiveLayout(
             configuration,
             measuredTabHeight: measuredHeight,
-            hasHeader: host.storedHeaderView != nil || host.storedHeaderController != nil,
+            hasHeader: host.hasHeader,
             safeTop: host.isViewLoaded ? host.view.safeAreaInsets.top : 0
         )
     }

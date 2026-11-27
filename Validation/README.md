@@ -1,10 +1,20 @@
 # StickyPagerKit 验证记录
 
-验证日期：2026-10-15 至 2026-11-26。范围为首版框架、Demo 和本仓库测试。各次结果与运行时源码 SHA-256 绑定；工程迁移前后的结果分别记录。
+验证日期：2026-10-15 至 2026-11-27。范围为首版框架、Demo 和本仓库测试。各次结果与运行时源码 SHA-256 绑定；工程迁移前后的结果分别记录。
 
 各节的源码一致性、提交状态和未覆盖范围均以对应验证阶段结束时为准。`Validation/Results/` 与 `Validation/Products/` 中的原始证据保留在本地忽略目录，不随 Git 提交分发。
 
 阶段导航：[SPTabBar P0～P4 契约与验收索引](SPTabBar-Contract-Acceptance.md)；[P5C2～P5C4 实验归档](Experiments/P5C2-P5C4/README.md)。历史节中的旧文件路径和当时提交状态保持原样，迁移后的文件位置见归档来源清单。
+
+## 2026-11-27 自动顶部回弹与无 Header 演示
+
+Xcode 27.2 Debug。iPhone 17 Pro（iOS 26.5 模拟器）上，18 项顶部回弹和嵌套分页库测试全部通过，四类运行时诊断为 0。验证了按页配置优先级、有效的显式绑定、普通页异步发现列表、显式解绑，以及同一内页在外层无 Header、固定 Header、移除 Header 后的归属。[聚焦库测试](Results/automatic-bounce-library-01/summary.json)
+
+iPhone 17（iOS 27.2 模拟器）从 Demo 首页打开“无 Header 回弹演示”，使用默认策略在长列表下拉，列表原生越界峰值 110.33 pt，容器位移为 0；普通页下拉，容器位移峰值 112.46 pt，列表越界为 0。两次松手均恢复到顶部。16 项回弹 UI 测试首轮 14 项通过、2 项失败：有 Header 的向下减速用例在准备上滑后读到的位置为 0，有 Header 的直接拖动用例只采到 1.99 pt 的最大位移。同一模拟器、同一测试包复跑，两项均通过，分别采到 8.58 pt 和 112.46 pt 的容器位移。首次失败原因未确定。Demo 列表指示器单元测试在复跑批次执行并通过。[首轮 UI 摘要](Results/automatic-bounce-demo-01/summary.json) · [位移日志](Results/automatic-bounce-demo-01/xcodebuild.log) · [三项复跑结果](Results/automatic-bounce-demo-recheck/summary.json)
+
+完整库测试首轮 520 项中 514 项通过。6 项标签颜色序列测试均在检查宿主是否加载 Main Thread Checker 时失败，另在标签内容缓存测试期间记录到 1 条 appearance 转场不平衡诊断。按颜色采样用例要求，通过仓库已有的 `SP_DISABLE_MAIN_THREAD_CHECKER=1` 生成独立宿主，6 项独立复验全部通过。[首轮完整库测试](Results/automatic-bounce-library-full/summary.json) · [颜色序列复验](Results/automatic-bounce-library-colors/summary.json)
+
+使用同一份关闭 Main Thread Checker 的宿主在 iPhone 17 Pro 模拟器复跑完整库测试，**520/520 通过**，0 跳过，四类运行时诊断均为 0。各批次摘要的源码指纹均一致。本次未执行真机、iPad、iOS 15 或 Release 验证。[最终完整库测试](Results/automatic-bounce-library-final/summary.json)
 
 ## 2026-11-26 Duo 内层「空列表」横滑到外层「其他」
 
