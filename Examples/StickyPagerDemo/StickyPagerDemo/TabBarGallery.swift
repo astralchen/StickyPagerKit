@@ -3,19 +3,19 @@ import StickyPagerKit
 
 /// 独立标签栏：无需分页容器即可选择，并观察 Item 的运行时变化。
 @MainActor
-final class TabBarGallery: UIViewController, SPTabBarDelegate {
-    private let bar = SPTabBar()
+final class TabBarGallery: UIViewController, TabBarDelegate {
+    private let bar = TabBar()
     private let indicatorProvider = DemoIndicatorProvider()
     private let contentProvider = DemoTabContentProvider()
     private let status = RegressionStatusLabel()
     private var accessibilityCommitCount = 0
     private var stateProbe: DemoTabStateProbe?
     private let tabs = [
-        SPTabBarItem(title: "推荐"),
-        SPTabBarItem(title: "收藏", image: UIImage(systemName: "star"), selectedImage: UIImage(systemName: "star.fill")),
-        SPTabBarItem(title: "", image: UIImage(systemName: "bell")),
-        SPTabBarItem(title: "暂不可用", image: UIImage(systemName: "lock")),
-        SPTabBarItem(title: "更多专题与活动", image: UIImage(systemName: "folder"))
+        TabBarItem(title: "推荐"),
+        TabBarItem(title: "收藏", image: UIImage(systemName: "star"), selectedImage: UIImage(systemName: "star.fill")),
+        TabBarItem(title: "", image: UIImage(systemName: "bell")),
+        TabBarItem(title: "暂不可用", image: UIImage(systemName: "lock")),
+        TabBarItem(title: "更多专题与活动", image: UIImage(systemName: "folder"))
     ]
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -49,7 +49,7 @@ final class TabBarGallery: UIViewController, SPTabBarDelegate {
             navigationItem.leftBarButtonItem?.accessibilityIdentifier = "demo.state.start"
         }
         if ProcessInfo.processInfo.arguments.contains("--accessories") {
-            bar.items += (1 ... 8).map { SPTabBarItem(title: "专题频道 \($0)") }
+            bar.items += (1 ... 8).map { TabBarItem(title: "专题频道 \($0)") }
             DemoTabBarAccessories.install(on: bar, owner: self, leading: true, trailing: true)
             bar.layoutConfiguration.contentInsets = NSDirectionalEdgeInsets(
                 top: 6,
@@ -155,7 +155,7 @@ final class TabBarGallery: UIViewController, SPTabBarDelegate {
         )
     }
 
-    func tabBar(_ tabBar: SPTabBar, didSelect item: SPTabBarItem) {
+    func tabBar(_ tabBar: TabBar, didSelect item: TabBarItem) {
         if ProcessInfo.processInfo.arguments.contains("--accessibility-regression") {
             accessibilityCommitCount += 1
         }

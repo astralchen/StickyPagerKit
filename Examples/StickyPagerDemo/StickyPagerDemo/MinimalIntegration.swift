@@ -3,8 +3,8 @@ import StickyPagerKit
 
 /// 可直接用作导航栈入口的最小接入示例。
 @MainActor
-final class MinimalIntegration: UIViewController, SPPageViewControllerDataSource {
-    private let pager = SPPageViewController()
+final class MinimalIntegration: UIViewController, PageViewControllerDataSource {
+    private let pager = PageViewController()
     private let identifiers = ["first", "second"]
 
     override func viewDidLoad() {
@@ -23,31 +23,31 @@ final class MinimalIntegration: UIViewController, SPPageViewControllerDataSource
         header.text = "我的页面"
         header.textAlignment = .center
         pager.headerView = header
-        pager.layout = SPPageLayout(headerHeight: 220)
+        pager.layout = PageLayout(headerHeight: 220)
         pager.dataSource = self
         pager.reloadData()
     }
 
-    func numberOfPages(in pageViewController: SPPageViewController) -> Int {
+    func numberOfPages(in pageViewController: PageViewController) -> Int {
         identifiers.count
     }
 
     func pageViewController(
-        _ pageViewController: SPPageViewController,
+        _ pageViewController: PageViewController,
         identifierForPageAt index: Int
     ) -> AnyHashable {
         identifiers[index]
     }
 
     func pageViewController(
-        _ pageViewController: SPPageViewController,
+        _ pageViewController: PageViewController,
         tabBarItemAt index: Int
-    ) -> SPTabBarItem {
-        SPTabBarItem(title: "页面 \(index + 1)")
+    ) -> TabBarItem {
+        TabBarItem(title: "页面 \(index + 1)")
     }
 
     func pageViewController(
-        _ pageViewController: SPPageViewController,
+        _ pageViewController: PageViewController,
         viewControllerAt index: Int
     ) -> UIViewController {
         let controller = UIViewController()

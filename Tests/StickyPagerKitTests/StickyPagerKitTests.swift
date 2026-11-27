@@ -6,7 +6,7 @@ import UIKit
 final class StickyPagerKitTests: XCTestCase {
     private var window: UIWindow?
     private var source: FixtureSource?
-    private var pager: SPPageViewController?
+    private var pager: PageViewController?
 
     override func tearDown() async throws {
         window?.closeForTesting()
@@ -24,9 +24,9 @@ final class StickyPagerKitTests: XCTestCase {
         initialPositions: [Int: CGFloat] = [:],
         initialAutomaticInsets: Bool = false,
         hasHeader: Bool = true,
-        bindingSelection: ((UIViewController, Int) -> SPScrollViewBinding)? = nil,
+        bindingSelection: ((UIViewController, Int) -> ScrollViewBinding)? = nil,
         preparePage: ((UIViewController) -> Void)? = nil
-    ) -> SPPageViewController {
+    ) -> PageViewController {
         window?.closeForTesting()
         let source = FixtureSource(ids: ids, plain: plain, contentHeight: height)
         source.mixedLayout = mixedLayout
@@ -35,12 +35,12 @@ final class StickyPagerKitTests: XCTestCase {
         source.initialAutomaticInsets = initialAutomaticInsets
         source.bindingSelection = bindingSelection
         source.preparePage = preparePage
-        let pager = SPPageViewController()
+        let pager = PageViewController()
         pager.dataSource = source
         if hasHeader {
             pager.headerView = UIView()
         }
-        pager.layout = SPPageLayout(headerHeight: 240, minimumHeaderHeight: 40)
+        pager.layout = PageLayout(headerHeight: 240, minimumHeaderHeight: 40)
         pager.reloadData()
         let window: UIWindow
         if inNavigation {
@@ -48,9 +48,9 @@ final class StickyPagerKitTests: XCTestCase {
             let application: UIApplication? = UIApplication.shared
             let scene = application?.connectedScenes.compactMap { $0 as? UIWindowScene }.first
             XCTAssertNotNil(scene, "请通过 Scripts/validate.sh 的 UIKit application host 运行库测试")
-            window = scene.map(UIWindow.init(windowScene:)) ?? SPTestWindow(frame: .zero)
+            window = scene.map(UIWindow.init(windowScene:)) ?? TestWindow(frame: .zero)
         } else {
-            window = SPTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+            window = TestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
         }
         window.rootViewController = inNavigation ? UINavigationController(rootViewController: pager) : pager
         window.showForTesting()
@@ -108,7 +108,7 @@ final class StickyPagerKitTests: XCTestCase {
                 MainActor.assumeIsolated { writes += 1 }
             }
             page.onLayout = { [weak page] in
-                guard !rediscovered, let pager = page?.parent as? SPPageViewController else {
+                guard !rediscovered, let pager = page?.parent as? PageViewController else {
                     return
                 }
                 rediscovered = true
@@ -287,7 +287,7 @@ final class StickyPagerKitTests: XCTestCase {
 
     func testRuntimeSelectionInsideDataSourceCallbackTakesPrecedence() {
         let pager = mount(bindingSelection: { controller, index in
-            let pager = controller.parent as! SPPageViewController
+            let pager = controller.parent as! PageViewController
             pager.setScrollViewBinding(.unbound, forPageAt: index)
             return .automatic
         })
@@ -551,7 +551,7 @@ final class StickyPagerKitTests: XCTestCase {
             pager.view.addSubview(controller.view)
             controller.didMove(toParent: pager)
             controller.additionalSafeAreaInsets = UIEdgeInsets(top: 11, left: 3, bottom: 17, right: 5)
-            let safeArea = SPPageSafeArea(controller: controller)
+            let safeArea = PageSafeArea(controller: controller)
             safeArea.setTopContribution(48)
             var didWrite = false
             controller.onInsetChange = {
@@ -636,7 +636,7 @@ final class StickyPagerKitTests: XCTestCase {
             controller.didMove(toParent: pager)
             let base = UIEdgeInsets(top: 11, left: 3, bottom: 17, right: 5)
             controller.additionalSafeAreaInsets = base
-            let safeArea = SPPageSafeArea(controller: controller)
+            let safeArea = PageSafeArea(controller: controller)
             if !frameworkWrite {
                 safeArea.setTopContribution(48)
             }
@@ -692,7 +692,7 @@ final class StickyPagerKitTests: XCTestCase {
             if observeFirst {
                 observation = observe()
             }
-            let safeArea = SPPageSafeArea(controller: controller)
+            let safeArea = PageSafeArea(controller: controller)
             if !observeFirst {
                 observation = observe()
             }
@@ -715,7 +715,7 @@ final class StickyPagerKitTests: XCTestCase {
         controller.didMove(toParent: pager)
         let base = UIEdgeInsets(top: 11, left: 3, bottom: 17, right: 5)
         controller.additionalSafeAreaInsets = base
-        let safeArea = SPPageSafeArea(controller: controller)
+        let safeArea = PageSafeArea(controller: controller)
         var didDetach = false
         controller.onInsetChange = {
             guard !didDetach else {
@@ -970,7 +970,7 @@ final class StickyPagerKitTests: XCTestCase {
         RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.35))
         XCTAssertEqual(spy.selected.count, 1)
         tabs.requestSelection(of: tabs.items[1])
-        pager.tabBar = SPTabBar()
+        pager.tabBar = TabBar()
         RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.35))
         XCTAssertEqual(spy.selected.count, 1)
         tabs.requestSelection(of: tabs.items[0])
@@ -995,7 +995,7 @@ final class StickyPagerKitTests: XCTestCase {
             func visuallySelected(_ index: Int) throws -> Bool {
                 list.layoutIfNeeded()
                 let cell = try XCTUnwrap(list.cellForItem(at: IndexPath(item: index, section: 0)))
-                guard case let .custom(value) = cell.contentConfiguration as? SPTabContentConfiguration else {
+                guard case let .custom(value) = cell.contentConfiguration as? TabContentConfiguration else {
                     XCTFail("需要自定义内容配置")
                     return false
                 }
@@ -1055,7 +1055,7 @@ final class StickyPagerKitTests: XCTestCase {
         let scroll = pager.currentScrollView!
         scroll.contentOffset.y = 310 - scroll.adjustedContentInset.top
         let position = pager.records[0]!.binding!.position
-        XCTAssertEqual(SPPageLayout().tabBarHeight, 44)
+        XCTAssertEqual(PageLayout().tabBarHeight, 44)
         for rtl in [false, true] {
             pager.view.semanticContentAttribute = rtl ? .forceRightToLeft : .forceLeftToRight
             for explicit in [false, true] {
@@ -1105,7 +1105,7 @@ final class StickyPagerKitTests: XCTestCase {
             scroll.contentOffset.y = 310 - scroll.adjustedContentInset.top
             let position = pager.records[0]!.binding!.position
             pager.tabBar.defaultContentLayout.minimumHeight = 96
-            for (sizing, expected): (SPTabBarSizing, CGFloat) in [
+            for (sizing, expected): (TabBarSizing, CGFloat) in [
                 (.content(minimum: 44), 96),
                 (.fixed(32), 32),
                 (.hidden, 0),
@@ -1211,7 +1211,7 @@ final class StickyPagerKitTests: XCTestCase {
         pager.tabBar.contentDelegate = provider
         for rtl in [false, true] {
             pager.view.semanticContentAttribute = rtl ? .forceRightToLeft : .forceLeftToRight
-            for style: SPTabBar.ContentStyle in [.custom, .standard, .custom] {
+            for style: TabBar.ContentStyle in [.custom, .standard, .custom] {
                 pager.tabBar.contentStyle = style
                 pager.view.layoutIfNeeded()
                 XCTAssertEqual(pager.tabBar.bounds.height, style == .custom ? 80 : 44, accuracy: 0.01)
@@ -1405,7 +1405,7 @@ final class StickyPagerKitTests: XCTestCase {
         let initial = UIEdgeInsets(top: 11, left: 2, bottom: 17, right: 4)
         scroll.verticalScrollIndicatorInsets = initial
         scroll.automaticallyAdjustsScrollIndicatorInsets = false
-        let binding = SPScrollBinding(scrollView: scroll)
+        let binding = ScrollBinding(scrollView: scroll)
         binding.setRange(200)
         XCTAssertTrue(scroll.showsVerticalScrollIndicator)
         binding.indicatorsHiddenForPaging = true
@@ -1528,7 +1528,7 @@ final class StickyPagerKitTests: XCTestCase {
 
     func testReenteringIndicatorHidingDuringRestorationPreservesBothPreferences() {
         let scroll = IndicatorWriteTrackingScrollView(frame: CGRect(x: 0, y: 0, width: 300, height: 500))
-        let binding = SPScrollBinding(scrollView: scroll)
+        let binding = ScrollBinding(scrollView: scroll)
         binding.indicatorsHiddenForPaging = true
         scroll.onVisibilityChange = { [weak binding, weak scroll] in
             guard scroll?.showsVerticalScrollIndicator == true else {
@@ -1547,7 +1547,7 @@ final class StickyPagerKitTests: XCTestCase {
 
     func testDetachInsideIndicatorVisibilityCallbackDoesNotLeaveHiddenFlags() {
         let scroll = IndicatorWriteTrackingScrollView(frame: CGRect(x: 0, y: 0, width: 300, height: 500))
-        let binding = SPScrollBinding(scrollView: scroll)
+        let binding = ScrollBinding(scrollView: scroll)
         scroll.onVisibilityChange = { [weak binding, weak scroll] in
             guard scroll?.showsVerticalScrollIndicator == false else {
                 return
@@ -1566,7 +1566,7 @@ final class StickyPagerKitTests: XCTestCase {
     func testBusinessIndicatorWritesInsideFrameworkVisibilityCallbacksArePreserved() {
         for writesVertical in [false, true] {
             let scroll = IndicatorWriteTrackingScrollView(frame: CGRect(x: 0, y: 0, width: 300, height: 500))
-            let binding = SPScrollBinding(scrollView: scroll)
+            let binding = ScrollBinding(scrollView: scroll)
             scroll.onVisibilityChange = { [weak scroll] in
                 guard let scroll, !scroll.showsVerticalScrollIndicator else {
                     return
@@ -1585,7 +1585,7 @@ final class StickyPagerKitTests: XCTestCase {
             XCTAssertEqual(scroll.showsHorizontalScrollIndicator, writesVertical)
         }
         let scroll = IndicatorWriteTrackingScrollView(frame: CGRect(x: 0, y: 0, width: 300, height: 500))
-        let binding = SPScrollBinding(scrollView: scroll)
+        let binding = ScrollBinding(scrollView: scroll)
         binding.indicatorsHiddenForPaging = true
         scroll.onVisibilityChange = { [weak scroll] in
             guard let scroll, scroll.showsVerticalScrollIndicator else {
@@ -1601,7 +1601,7 @@ final class StickyPagerKitTests: XCTestCase {
 
     func testTemporaryIndicatorHidingRestoresOnBindingRelease() {
         let scroll = UIScrollView(frame: CGRect(x: 0, y: 0, width: 300, height: 500))
-        var binding: SPScrollBinding? = SPScrollBinding(scrollView: scroll)
+        var binding: ScrollBinding? = ScrollBinding(scrollView: scroll)
         binding?.indicatorsHiddenForPaging = true
         scroll.showsVerticalScrollIndicator = false
         scroll.showsHorizontalScrollIndicator = true
@@ -1727,7 +1727,7 @@ final class StickyPagerKitTests: XCTestCase {
         scroll.showsHorizontalScrollIndicator = false
         scroll.verticalScrollIndicatorInsets = UIEdgeInsets(top: 9, left: 2, bottom: 17, right: 4)
         scroll.indicatorWrites = 0
-        let binding = SPScrollBinding(scrollView: scroll)
+        let binding = ScrollBinding(scrollView: scroll)
         binding.setRange(200)
         binding.indicatorsHiddenForPaging = true
         binding.setPosition(100)
@@ -1738,29 +1738,29 @@ final class StickyPagerKitTests: XCTestCase {
     }
 
     func testGeometryOrdersHeaderAndContent() {
-        XCTAssertEqual(SPScrollGeometry.collapse(120, range: 200), 120)
-        XCTAssertEqual(SPScrollGeometry.content(120, range: 200), 0)
-        XCTAssertEqual(SPScrollGeometry.collapse(340, range: 200), 200)
-        XCTAssertEqual(SPScrollGeometry.content(340, range: 200), 140)
-        XCTAssertEqual(SPScrollGeometry.collapse(-50, range: 200), 0)
-        XCTAssertEqual(SPScrollGeometry.position(collapse: 100, content: 900, range: 200), 100)
+        XCTAssertEqual(ScrollGeometry.collapse(120, range: 200), 120)
+        XCTAssertEqual(ScrollGeometry.content(120, range: 200), 0)
+        XCTAssertEqual(ScrollGeometry.collapse(340, range: 200), 200)
+        XCTAssertEqual(ScrollGeometry.content(340, range: 200), 140)
+        XCTAssertEqual(ScrollGeometry.collapse(-50, range: 200), 0)
+        XCTAssertEqual(ScrollGeometry.position(collapse: 100, content: 900, range: 200), 100)
     }
 
     func testLayoutNormalizesInvalidHeights() {
-        XCTAssertEqual(SPPageLayout(headerHeight: -2, minimumHeaderHeight: 50).normalized.headerHeight, 0)
-        XCTAssertEqual(SPPageLayout(headerHeight: 30, minimumHeaderHeight: 50).normalized.minimumHeaderHeight, 30)
-        XCTAssertEqual(SPPageLayout(headerHeight: .infinity, tabBarHeight: .nan).normalized.tabBarHeight, 44)
+        XCTAssertEqual(PageLayout(headerHeight: -2, minimumHeaderHeight: 50).normalized.headerHeight, 0)
+        XCTAssertEqual(PageLayout(headerHeight: 30, minimumHeaderHeight: 50).normalized.minimumHeaderHeight, 30)
+        XCTAssertEqual(PageLayout(headerHeight: .infinity, tabBarHeight: .nan).normalized.tabBarHeight, 44)
     }
 
     func testSnapshotSelection() {
-        XCTAssertEqual(SPScrollGeometry.selectedIndex(oldID: 2, oldIndex: 1, identifiers: [2, 0, 1]), 0)
-        XCTAssertEqual(SPScrollGeometry.selectedIndex(oldID: 3, oldIndex: 3, identifiers: [0, 1]), 1)
-        XCTAssertNil(SPScrollGeometry.selectedIndex(oldID: 0, oldIndex: 0, identifiers: []))
+        XCTAssertEqual(ScrollGeometry.selectedIndex(oldID: 2, oldIndex: 1, identifiers: [2, 0, 1]), 0)
+        XCTAssertEqual(ScrollGeometry.selectedIndex(oldID: 3, oldIndex: 3, identifiers: [0, 1]), 1)
+        XCTAssertNil(ScrollGeometry.selectedIndex(oldID: 0, oldIndex: 0, identifiers: []))
     }
 
     func testDiscoveryRootAndEmptyList() {
         let list = UITableView(frame: CGRect(x: 0, y: 0, width: 300, height: 400))
-        XCTAssertTrue(SPScrollViewDiscovery.find(in: list) === list)
+        XCTAssertTrue(ScrollViewDiscovery.find(in: list) === list)
     }
 
     func testDiscoveryExcludesHiddenAndHorizontalAndUsesArea() {
@@ -1770,18 +1770,18 @@ final class StickyPagerKitTests: XCTestCase {
         let small = UIScrollView(frame: CGRect(x: 0, y: 0, width: 100, height: 100)); small.alwaysBounceVertical = true
         let large = UIScrollView(frame: root.bounds); large.alwaysBounceVertical = true
         [hidden, horizontal, small, large].forEach(root.addSubview)
-        XCTAssertTrue(SPScrollViewDiscovery.find(in: root) === large)
+        XCTAssertTrue(ScrollViewDiscovery.find(in: root) === large)
         large.isUserInteractionEnabled = false
-        XCTAssertTrue(SPScrollViewDiscovery.find(in: root) === small)
+        XCTAssertTrue(ScrollViewDiscovery.find(in: root) === small)
     }
 
     func testDiscoveryStableTieAndHiddenAncestor() {
         let root = UIView(frame: CGRect(x: 0, y: 0, width: 300, height: 500))
         let first = UIScrollView(frame: root.bounds), second = UIScrollView(frame: root.bounds)
         root.addSubview(first); root.addSubview(second)
-        XCTAssertTrue(SPScrollViewDiscovery.find(in: root) === first)
+        XCTAssertTrue(ScrollViewDiscovery.find(in: root) === first)
         root.isHidden = true
-        XCTAssertNil(SPScrollViewDiscovery.find(in: root))
+        XCTAssertNil(ScrollViewDiscovery.find(in: root))
     }
 
     func testBindingPreservesDelegateAndRestoresInsets() {
@@ -1790,7 +1790,7 @@ final class StickyPagerKitTests: XCTestCase {
         let owner = ScrollDelegate(); scroll.delegate = owner
         scroll.contentInset = UIEdgeInsets(top: 13, left: 3, bottom: 19, right: 5)
         let original = scroll.contentInset
-        let binding = SPScrollBinding(scrollView: scroll)
+        let binding = ScrollBinding(scrollView: scroll)
         binding.setRange(200)
         XCTAssertEqual(scroll.contentInset.top, 213)
         binding.setPosition(350)
@@ -1871,7 +1871,7 @@ final class StickyPagerKitTests: XCTestCase {
                 scroll.contentInset = base
                 scroll.verticalScrollIndicatorInsets = base
                 root.addSubview(scroll)
-                let binding = SPScrollBinding(scrollView: scroll)
+                let binding = ScrollBinding(scrollView: scroll)
                 binding.setPosition(0)
                 if !frameworkWrite {
                     binding.setRange(200)
@@ -1962,7 +1962,7 @@ final class StickyPagerKitTests: XCTestCase {
                 if observeFirst {
                     observation = observe()
                 }
-                let binding = SPScrollBinding(scrollView: scroll)
+                let binding = ScrollBinding(scrollView: scroll)
                 binding.setPosition(0)
                 if !observeFirst {
                     observation = observe()
@@ -1988,7 +1988,7 @@ final class StickyPagerKitTests: XCTestCase {
         let base = UIEdgeInsets(top: 13, left: 3, bottom: 19, right: 5)
         scroll.contentInset = base
         root.addSubview(scroll)
-        let binding = SPScrollBinding(scrollView: scroll)
+        let binding = ScrollBinding(scrollView: scroll)
         binding.setRange(200)
         binding.setPosition(350)
         var didDetach = false
@@ -2019,7 +2019,7 @@ final class StickyPagerKitTests: XCTestCase {
                 scroll.contentInset = base
                 scroll.verticalScrollIndicatorInsets = base
                 root.addSubview(scroll)
-                let binding = SPScrollBinding(scrollView: scroll)
+                let binding = ScrollBinding(scrollView: scroll)
                 binding.setRange(200)
                 binding.setPosition(-40)
                 var expected = base
@@ -2082,7 +2082,7 @@ final class StickyPagerKitTests: XCTestCase {
             scroll.contentInset = base
             scroll.verticalScrollIndicatorInsets = base
             root.addSubview(scroll)
-            var binding: SPScrollBinding? = SPScrollBinding(scrollView: scroll)
+            var binding: ScrollBinding? = ScrollBinding(scrollView: scroll)
             binding?.setRange(200)
             binding?.setPosition(-40)
             scroll.onContentInsetChange = { [weak scroll] in
@@ -2125,7 +2125,7 @@ final class StickyPagerKitTests: XCTestCase {
                 let root = pager.records[0]!.controller.view!
                 let scroll = IndicatorWriteTrackingScrollView(frame: root.bounds)
                 root.addSubview(scroll)
-                var binding: SPScrollBinding? = SPScrollBinding(scrollView: scroll)
+                var binding: ScrollBinding? = ScrollBinding(scrollView: scroll)
                 binding?.indicatorsHiddenForPaging = true
                 scroll.onVisibilityChange = { [weak scroll] in
                     guard let scroll, scroll.showsVerticalScrollIndicator else {
@@ -2160,7 +2160,7 @@ final class StickyPagerKitTests: XCTestCase {
             let root = pager.records[0]!.controller.view!
             let scroll = IndicatorWriteTrackingScrollView(frame: root.bounds)
             root.addSubview(scroll)
-            let binding = SPScrollBinding(scrollView: scroll)
+            let binding = ScrollBinding(scrollView: scroll)
             binding.indicatorsHiddenForPaging = true
             scroll.onVisibilityChange = { [weak scroll] in
                 scroll?.onVisibilityChange = nil
@@ -2216,7 +2216,7 @@ final class StickyPagerKitTests: XCTestCase {
                     ]
                 }
                 var observations: [NSKeyValueObservation] = observeFirst ? observe() : []
-                var binding: SPScrollBinding? = SPScrollBinding(scrollView: scroll)
+                var binding: ScrollBinding? = ScrollBinding(scrollView: scroll)
                 binding?.setRange(200)
                 binding?.setPosition(-40)
                 binding?.indicatorsHiddenForPaging = true
@@ -2257,7 +2257,7 @@ final class StickyPagerKitTests: XCTestCase {
                 scroll.contentInset = base
                 scroll.verticalScrollIndicatorInsets = base
                 root.addSubview(scroll)
-                var binding: SPScrollBinding? = SPScrollBinding(scrollView: scroll)
+                var binding: ScrollBinding? = ScrollBinding(scrollView: scroll)
                 binding?.setRange(200)
                 binding?.setPosition(-40)
                 var didWrite = false
@@ -2342,7 +2342,7 @@ final class StickyPagerKitTests: XCTestCase {
                 let root = pager.records[0]!.controller.view!
                 let scroll = UIScrollView(frame: root.bounds)
                 root.addSubview(scroll)
-                var binding: SPScrollBinding? = SPScrollBinding(scrollView: scroll)
+                var binding: ScrollBinding? = ScrollBinding(scrollView: scroll)
                 binding?.indicatorsHiddenForPaging = true
                 var didWrite = false
                 let observation = scroll.observe(\.showsVerticalScrollIndicator, options: [.prior]) { scroll, change in
@@ -2804,7 +2804,7 @@ final class StickyPagerKitTests: XCTestCase {
 
     func testBindingExternalInsetAndShortContentResize() {
         let scroll = UIScrollView(frame: CGRect(x: 0, y: 0, width: 300, height: 500))
-        let binding = SPScrollBinding(scrollView: scroll)
+        let binding = ScrollBinding(scrollView: scroll)
         binding.setRange(200)
         XCTAssertEqual(binding.maximumPosition, 200, accuracy: 0.01)
         scroll.contentInset = UIEdgeInsets(top: 12, left: 0, bottom: 8, right: 0)
@@ -2840,7 +2840,7 @@ final class StickyPagerKitTests: XCTestCase {
         let safeTop = pager.view.safeAreaInsets.top
         XCTAssertGreaterThan(safeTop, 0)
         for minimum: CGFloat in [0, 40] {
-            pager.layout = SPPageLayout(headerHeight: 240, minimumHeaderHeight: minimum)
+            pager.layout = PageLayout(headerHeight: 240, minimumHeaderHeight: minimum)
             let range = 240 - safeTop - minimum
             for position in [CGFloat(0), range / 2, range, range + 150] {
                 scroll.contentOffset.y = position - scroll.adjustedContentInset.top
@@ -2893,7 +2893,7 @@ final class StickyPagerKitTests: XCTestCase {
 
     func testTopSafeAreaChangesPreservePinnedContentAndExpandedOrigin() throws {
         let pager = mount(inNavigation: true)
-        pager.layout = SPPageLayout(headerHeight: 300)
+        pager.layout = PageLayout(headerHeight: 300)
         let scroll = try XCTUnwrap(pager.currentScrollView)
         let range = 300 - pager.view.safeAreaInsets.top
         scroll.contentOffset.y = range + 150 - scroll.adjustedContentInset.top
@@ -2919,7 +2919,7 @@ final class StickyPagerKitTests: XCTestCase {
 
     func testShortOrMissingHeaderKeepsTabBarBelowSafeArea() throws {
         let pager = mount(inNavigation: true)
-        pager.layout = SPPageLayout(headerHeight: 10)
+        pager.layout = PageLayout(headerHeight: 10)
         let scroll = try XCTUnwrap(pager.currentScrollView)
         scroll.contentOffset.y = 100 - scroll.adjustedContentInset.top
         XCTAssertEqual(pager.collapseOffset, 0)
@@ -3170,7 +3170,7 @@ final class StickyPagerKitTests: XCTestCase {
         let plain = try XCTUnwrap(pager.records[1]?.controller.view)
         let pan = FixturePan()
         for minimum: CGFloat in [0, 40] {
-            pager.layout = SPPageLayout(headerHeight: 240 + pager.view.safeAreaInsets.top, minimumHeaderHeight: minimum)
+            pager.layout = PageLayout(headerHeight: 240 + pager.view.safeAreaInsets.top, minimumHeaderHeight: minimum)
             pan.send(to: pager, state: .began)
             pan.send(to: pager, state: .changed, y: 1000)
             pan.send(to: pager, state: .cancelled)
@@ -3255,7 +3255,7 @@ final class StickyPagerKitTests: XCTestCase {
         let pan = FixturePan()
         pan.send(to: pager, state: .began)
         pan.send(to: pager, state: .changed, y: -180)
-        pager.layout = SPPageLayout(headerHeight: 100 + pager.view.safeAreaInsets.top, minimumHeaderHeight: 20)
+        pager.layout = PageLayout(headerHeight: 100 + pager.view.safeAreaInsets.top, minimumHeaderHeight: 20)
         XCTAssertEqual(pager.collapseOffset, 80)
         pan.send(to: pager, state: .changed, y: 180)
         XCTAssertEqual(pager.collapseOffset, 80)
@@ -3352,7 +3352,7 @@ final class StickyPagerKitTests: XCTestCase {
         let pager = mount()
         let scroll = pager.currentScrollView!
         scroll.contentOffset.y = 500 - scroll.adjustedContentInset.top
-        pager.layout = SPPageLayout(headerHeight: 180 + pager.view.safeAreaInsets.top, minimumHeaderHeight: 40)
+        pager.layout = PageLayout(headerHeight: 180 + pager.view.safeAreaInsets.top, minimumHeaderHeight: 40)
         XCTAssertEqual(pager.collapseOffset, 140)
         XCTAssertEqual(pager.records[0]!.binding!.position, 440, accuracy: 0.01)
     }
@@ -3639,9 +3639,9 @@ final class StickyPagerKitTests: XCTestCase {
     }
 
     private func waitForSelectionAnimationProgress(
-        _ pager: SPPageViewController,
+        _ pager: PageViewController,
         rtl: Bool,
-        trace: SPSelectionTimingTrace? = nil
+        trace: SelectionTimingTrace? = nil
     ) -> CGFloat {
         let width = pager.pagingView.bounds.width
         let origin = pager.pagingView.contentOffset.x
@@ -3678,7 +3678,7 @@ final class StickyPagerKitTests: XCTestCase {
             let outgoing = pager.records[0]!.controller as! FixturePage
             let initialAppearances = outgoing.appearCount
             let target = pager.tabBar.items[1]
-            let trace = SPSelectionTimingTrace(pager: pager, rtl: rtl, pageDelegate: delegate, tabDelegate: spy)
+            let trace = SelectionTimingTrace(pager: pager, rtl: rtl, pageDelegate: delegate, tabDelegate: spy)
             let traceName = "repeated-selection-\(rtl ? "rtl" : "ltr")-\(delayedCallback > 0 ? "delayed" : "natural")"
             defer { trace.finish(in: self, name: traceName) }
             trace.record("initialClick")
@@ -3953,7 +3953,7 @@ final class StickyPagerKitTests: XCTestCase {
     }
 
     func testContainerReleaseRestoresOwnedInsets() {
-        weak var weakPager: SPPageViewController?
+        weak var weakPager: PageViewController?
         var scroll: UIScrollView!
         var child: UIViewController!
         autoreleasepool {
@@ -4077,7 +4077,7 @@ final class StickyPagerKitTests: XCTestCase {
         let pan = FixturePan()
         pan.send(to: pager, state: .began)
         pan.send(to: pager, state: .changed, y: -60)
-        pager.tabBar = SPTabBar()
+        pager.tabBar = TabBar()
         pager.view.layoutIfNeeded()
         pan.send(to: pager, state: .changed, y: -140)
         XCTAssertEqual(pager.collapseOffset, 60)
@@ -4111,14 +4111,14 @@ final class StickyPagerKitTests: XCTestCase {
 }
 
 @MainActor
-private final class FixtureSource: SPPageViewControllerDataSource {
-    var bindingSelection: ((UIViewController, Int) -> SPScrollViewBinding)?
+private final class FixtureSource: PageViewControllerDataSource {
+    var bindingSelection: ((UIViewController, Int) -> ScrollViewBinding)?
     var preparePage: ((UIViewController) -> Void)?
     func pageViewController(
-        _ pageViewController: SPPageViewController,
+        _ pageViewController: PageViewController,
         scrollViewBindingFor viewController: UIViewController,
         at index: Int
-    ) -> SPScrollViewBinding {
+    ) -> ScrollViewBinding {
         bindingSelection?(viewController, index) ?? .automatic
     }
 
@@ -4134,19 +4134,19 @@ private final class FixtureSource: SPPageViewControllerDataSource {
         self.ids = ids; self.plain = plain; self.contentHeight = contentHeight
     }
 
-    func numberOfPages(in pageViewController: SPPageViewController) -> Int {
+    func numberOfPages(in pageViewController: PageViewController) -> Int {
         ids.count
     }
 
     func pageViewController(
-        _ pageViewController: SPPageViewController,
+        _ pageViewController: PageViewController,
         identifierForPageAt index: Int
     ) -> AnyHashable {
         ids[index]
     }
 
     func pageViewController(
-        _ pageViewController: SPPageViewController,
+        _ pageViewController: PageViewController,
         viewControllerAt index: Int
     ) -> UIViewController {
         createdIDs.append(ids[index])
@@ -4340,17 +4340,17 @@ private final class FixturePage: UIViewController {
         testVelocity
     }
 
-    func send(to pager: SPPageViewController, state: UIGestureRecognizer.State, y: CGFloat = 0) {
+    func send(to pager: PageViewController, state: UIGestureRecognizer.State, y: CGFloat = 0) {
         testState = state; testTranslation = CGPoint(x: 0, y: y)
         pager.handleHeaderPan(self)
     }
 }
 
-@MainActor private final class PageDelegate: SPPageViewControllerDelegate {
+@MainActor private final class PageDelegate: PageViewControllerDelegate {
     var selected: [Int] = []
     var progressEvents = 0
     func pageViewController(
-        _ pageViewController: SPPageViewController,
+        _ pageViewController: PageViewController,
         didScrollFrom fromIndex: Int,
         to toIndex: Int,
         progress: CGFloat
@@ -4358,12 +4358,12 @@ private final class FixturePage: UIViewController {
         progressEvents += 1
     }
 
-    func pageViewController(_ pageViewController: SPPageViewController, didSelectPageAt index: Int) {
+    func pageViewController(_ pageViewController: PageViewController, didSelectPageAt index: Int) {
         selected.append(index)
     }
 }
 
-@MainActor private final class RecordingTabBar: SPTabBar {
+@MainActor private final class RecordingTabBar: TabBar {
     var lastAnimated: Bool?
     override func setSelectedIndex(_ index: Int?, animated: Bool) {
         lastAnimated = animated

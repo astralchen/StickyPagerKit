@@ -28,7 +28,7 @@ class ColorRepeatabilityTests(unittest.TestCase):
                       'devicesAndConfigurations': [{'device': {'deviceId': 'device', 'osVersion': '27.2'}}]},
         }
         color.write(self.run / 'summary.json', self.summary)
-        self.manifest = [{'testIdentifier': f'SPTabBarColorPerformanceTests/{name}()',
+        self.manifest = [{'testIdentifier': f'TabBarColorPerformanceTests/{name}()',
                           'metricsFileName': f'{name}.csv.csv'} for name in color.TESTS]
         color.write(self.run / 'metrics/manifest.json', self.manifest)
         for index, name in enumerate(color.TESTS):

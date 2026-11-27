@@ -84,7 +84,7 @@ final class DemoLauncher: UIViewController {
 }
 
 @MainActor
-final class DemoPager: SPPageViewController, SPPageViewControllerDataSource, SPPageViewControllerDelegate {
+final class DemoPager: PageViewController, PageViewControllerDataSource, PageViewControllerDelegate {
     /// 由入口在加载视图前设置；系统容器场景只保留 UITabBar 的底部遮挡。
     var usesSystemContainer = false
     private var pageIDs = [
@@ -166,7 +166,7 @@ final class DemoPager: SPPageViewController, SPPageViewControllerDataSource, SPP
         if !ProcessInfo.processInfo.arguments.contains("--no-demo-header") {
             headerView = DemoHeaderView()
         }
-        layout = SPPageLayout(headerHeight: 220)
+        layout = PageLayout(headerHeight: 220)
         let headerAction = UIAction(title: "切换 Header 类型") { [weak self] _ in self?.toggleHeader() }
         let header = UIBarButtonItem(title: "Header", primaryAction: headerAction)
         header.accessibilityIdentifier = "demo.header"
@@ -446,28 +446,28 @@ final class DemoPager: SPPageViewController, SPPageViewControllerDataSource, SPP
         status.sizeToFit()
     }
 
-    func numberOfPages(in pageViewController: SPPageViewController) -> Int {
+    func numberOfPages(in pageViewController: PageViewController) -> Int {
         pageIDs.count
     }
 
     func pageViewController(
-        _ pageViewController: SPPageViewController,
+        _ pageViewController: PageViewController,
         identifierForPageAt index: Int
     ) -> AnyHashable {
         pageIDs[index]
     }
 
     func pageViewController(
-        _ pageViewController: SPPageViewController,
+        _ pageViewController: PageViewController,
         tabBarItemAt index: Int
-    ) -> SPTabBarItem {
-        SPTabBarItem(title: names[pageIDs[index]] ?? "新增")
+    ) -> TabBarItem {
+        TabBarItem(title: names[pageIDs[index]] ?? "新增")
     }
 
     func pageViewController(
-        _ pageViewController: SPPageViewController,
+        _ pageViewController: PageViewController,
         topBounceBehaviorForPageAt index: Int
-    ) -> SPTopBounceBehavior? {
+    ) -> TopBounceBehavior? {
         switch pageIDs[index] {
         case "grid", "compositional", "plain", "async": nil
         case "list" where ProcessInfo.processInfo.arguments.contains("--mixed-page"): nil
@@ -476,7 +476,7 @@ final class DemoPager: SPPageViewController, SPPageViewControllerDataSource, SPP
     }
 
     func pageViewController(
-        _ pageViewController: SPPageViewController,
+        _ pageViewController: PageViewController,
         viewControllerAt index: Int
     ) -> UIViewController {
         switch pageIDs[index] {
@@ -518,17 +518,17 @@ final class DemoPager: SPPageViewController, SPPageViewControllerDataSource, SPP
     }
 
     func pageViewController(
-        _ pageViewController: SPPageViewController,
+        _ pageViewController: PageViewController,
         scrollViewBindingFor viewController: UIViewController,
         at index: Int
-    ) -> SPScrollViewBinding {
+    ) -> ScrollViewBinding {
         if ProcessInfo.processInfo.arguments.contains("--unbound-list-regression"), pageIDs[index] == "list" {
             return .unbound
         }
         return .automatic
     }
 
-    func pageViewController(_ pageViewController: SPPageViewController, didSelectPageAt index: Int) {
+    func pageViewController(_ pageViewController: PageViewController, didSelectPageAt index: Int) {
         (view.window as? PagingTraceWindow)?.recordSelection(index)
         updateStatus()
     }
@@ -546,8 +546,8 @@ final class DemoPager: SPPageViewController, SPPageViewControllerDataSource, SPP
     }
 
     func pageViewController(
-        _ pageViewController: SPPageViewController,
-        didChangeHeaderState state: SPHeaderState,
+        _ pageViewController: PageViewController,
+        didChangeHeaderState state: HeaderState,
         progress: CGFloat
     ) {
         updateHeaderContentClip()

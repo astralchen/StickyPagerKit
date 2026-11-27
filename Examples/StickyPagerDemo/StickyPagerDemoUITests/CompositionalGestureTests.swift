@@ -93,7 +93,7 @@ final class CompositionalGestureTests: XCTestCase {
 
     private func sectionY(_ section: Int) throws -> CGFloat {
         let viewport = collection.frame.intersection(app.windows.firstMatch.frame)
-        let top = max(viewport.minY, app.collectionViews["sp.tabBar.collection"].frame.maxY)
+        let top = max(viewport.minY, app.collectionViews["tabBar.collection"].frame.maxY)
         print(
             "SECTION VIEWPORT collection=\(collection.frame), window=\(app.windows.firstMatch.frame), toolbar=\(app.toolbars.firstMatch.frame)"
         )
@@ -241,7 +241,7 @@ final class CompositionalGestureTests: XCTestCase {
         XCTAssertLessThan(collection.frame.minY, initialY - 30)
         collection.swipeUp()
         XCTAssertTrue((status.value as? String)?.contains("progress=1.00") == true)
-        XCTAssertEqual(collection.frame.minY, app.collectionViews["sp.tabBar.collection"].frame.minY, accuracy: 1)
+        XCTAssertEqual(collection.frame.minY, app.collectionViews["tabBar.collection"].frame.minY, accuracy: 1)
         let before = try XCTUnwrap(geometry()["position"])
         XCTAssertGreaterThan(before, 150)
         // 组合布局位于两个列表页之间，两侧均须用真实拖动越过半页并完整返回。
@@ -272,9 +272,9 @@ final class CompositionalGestureTests: XCTestCase {
         try assertInnerGesture(1, from: 0.8, to: 0.2)
         let before = try geometry()
         for (index, neighbor) in [(10, "saved"), (12, "topics")] {
-            app.buttons["sp.tab.\(index)"].tap()
+            app.buttons["tab.\(index)"].tap()
             expectPage(neighbor)
-            app.buttons["sp.tab.11"].tap()
+            app.buttons["tab.11"].tap()
             expectPage("compositional")
             let after = try geometry()
             for key in ["continuous", "groupPaging", "position"] {

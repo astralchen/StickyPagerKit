@@ -3,7 +3,7 @@ import StickyPagerKit
 
 /// 业务方持有内容代理；同一份卡片配置可用于独立标签栏和分页容器。
 @MainActor
-final class DemoTabContentProvider: SPTabBarContentDelegate {
+final class DemoTabContentProvider: TabBarContentDelegate {
     var subtitle = "浏览专题"
     var usesCompactContent = false
     var usesNumberContent = false
@@ -19,7 +19,7 @@ final class DemoTabContentProvider: SPTabBarContentDelegate {
     }
 
     /// 更新业务配置后只刷新一次；切入自定义模式时由属性 setter 完成刷新。
-    func showCustomContent(on bar: SPTabBar) {
+    func showCustomContent(on bar: TabBar) {
         if bar.contentStyle == .custom {
             bar.reloadContent()
         } else {
@@ -28,9 +28,9 @@ final class DemoTabContentProvider: SPTabBarContentDelegate {
     }
 
     func content(
-        for item: SPTabBarContentItem,
-        context: SPTabBarContentContext
-    ) -> SPTabBarContent? {
+        for item: TabBarContentItem,
+        context: TabBarContentContext
+    ) -> TabBarContent? {
         let index = context.index
         var content = makeContent(
             layout: context.layoutConfiguration,
@@ -52,7 +52,7 @@ final class DemoTabContentProvider: SPTabBarContentDelegate {
     }
 
     private func makeContent(
-        layout: SPTabBarLayoutConfiguration,
+        layout: TabBarLayoutConfiguration,
         itemCount: Int,
         item: ContentValues,
         index: Int,
@@ -60,10 +60,10 @@ final class DemoTabContentProvider: SPTabBarContentDelegate {
         tintColor: UIColor,
         direction: UIUserInterfaceLayoutDirection,
         width: CGFloat
-    ) -> SPTabBarContent {
+    ) -> TabBarContent {
         if usesCompactContent {
             // 内容只有文字与内边距；UILabel 固有尺寸和完整约束负责测高。
-            return SPTabBarContent(configuration: DemoCompactConfiguration(
+            return TabBarContent(configuration: DemoCompactConfiguration(
                 title: usesNumberContent ? "\(index + 1)" : (item.title ?? "未命名"),
                 font: UIFont.preferredFont(forTextStyle: .caption1, compatibleWith: traits),
                 tintColor: tintColor,
@@ -81,7 +81,7 @@ final class DemoTabContentProvider: SPTabBarContentDelegate {
         let availableHeight = fixedHeight.map { max(0, $0 - insets.top - insets.bottom) }
         if let availableHeight, availableHeight < fullHeight {
             let scale = min(1, max(1, availableHeight - 8) / titleFont.lineHeight)
-            return SPTabBarContent(configuration: DemoCompactConfiguration(
+            return TabBarContent(configuration: DemoCompactConfiguration(
                 title: title,
                 font: titleFont.withSize(titleFont.pointSize * scale),
                 tintColor: tintColor,
@@ -106,11 +106,11 @@ final class DemoTabContentProvider: SPTabBarContentDelegate {
             compact: compact
         )
         // 只提供内容配置；内部完整约束同时用于显示和 systemLayoutSizeFitting 测量。
-        return SPTabBarContent(configuration: configuration)
+        return TabBarContent(configuration: configuration)
     }
 
     /// 使用同一内容配置计算可见区域，支持屏幕外端点，不依赖当前 Cell。
-    func indicatorContentFrame(on bar: SPTabBar, context: SPTabBarIndicatorLayoutContext) -> CGRect {
+    func indicatorContentFrame(on bar: TabBar, context: TabBarIndicatorLayoutContext) -> CGRect {
         let insets = bar.layoutConfiguration.contentInsets
         let content = makeContent(
             layout: bar.layoutConfiguration,
@@ -180,7 +180,7 @@ private struct DemoCardConfiguration: UIContentConfiguration {
         }
         var result = self
         result.selected = state.isSelected
-        result.selectionProgress = state.spSelectionProgress
+        result.selectionProgress = state.selectionProgress
         result.highlighted = state.isHighlighted
         result.disabled = state.isDisabled
         return result
@@ -324,7 +324,7 @@ private struct DemoCompactConfiguration: UIContentConfiguration {
         }
         var result = self
         result.selected = state.isSelected
-        result.selectionProgress = state.spSelectionProgress
+        result.selectionProgress = state.selectionProgress
         result.highlighted = state.isHighlighted
         result.disabled = state.isDisabled
         return result

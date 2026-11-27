@@ -44,6 +44,12 @@ git diff --check
 
 ## 快速开始
 
+从带前缀的版本升级时，移除 StickyPagerKit 类型名开头的 `SP`，例如将 `SPPageViewController` 改为 `PageViewController`、`SPTabBarItem` 改为 `TabBarItem`。自定义标签内容通过 `UICellConfigurationState.selectionProgress` 读取原 `spSelectionProgress`。遇到同名类型时可用模块名限定，例如 `StickyPagerKit.TabBar`。
+
+已有 UI 自动化脚本也需要移除框架无障碍标识符开头的 `sp.`。分页滚动视图用 `pages`，标签栏列表用 `tabBar.collection`，标签按钮按逻辑索引用 `tab.0`、`tab.1` 等。指示器、两侧附件和标签内容宿主分别用 `tabBar.indicator`、`tabBar.leadingAccessory`、`tabBar.trailingAccessory` 和 `tab.visualHost`。
+
+`TabBarItem` 和 `TabBarAppearance` 的新归档使用 `title`、`indicatorColor`、`indicatorLayout` 等无前缀字段。开发阶段如已缓存旧版标签归档，请用当前版本重新生成。
+
 将当前仓库作为本地或 Git Swift Package 添加到应用，链接 `StickyPagerKit` 产品。所有容器操作都在主 actor 上进行。
 
 ```swift
@@ -51,7 +57,7 @@ import UIKit
 import StickyPagerKit
 
 @MainActor
-final class PagesController: SPPageViewController, SPPageViewControllerDataSource {
+final class PagesController: PageViewController, PageViewControllerDataSource {
     private let ids = ["posts", "favorites"]
 
     override func viewDidLoad() {
@@ -61,21 +67,21 @@ final class PagesController: SPPageViewController, SPPageViewControllerDataSourc
         header.text = "我的页面"
         header.textAlignment = .center
         headerView = header
-        layout = SPPageLayout(headerHeight: 220)
+        layout = PageLayout(headerHeight: 220)
         reloadData()
     }
 
-    func numberOfPages(in pageViewController: SPPageViewController) -> Int { ids.count }
+    func numberOfPages(in pageViewController: PageViewController) -> Int { ids.count }
 
-    func pageViewController(_ pageViewController: SPPageViewController,
+    func pageViewController(_ pageViewController: PageViewController,
                             identifierForPageAt index: Int) -> AnyHashable { ids[index] }
 
-    func pageViewController(_ pageViewController: SPPageViewController,
-                            tabBarItemAt index: Int) -> SPTabBarItem {
-        SPTabBarItem(title: index == 0 ? "作品" : "收藏")
+    func pageViewController(_ pageViewController: PageViewController,
+                            tabBarItemAt index: Int) -> TabBarItem {
+        TabBarItem(title: index == 0 ? "作品" : "收藏")
     }
 
-    func pageViewController(_ pageViewController: SPPageViewController,
+    func pageViewController(_ pageViewController: PageViewController,
                             viewControllerAt index: Int) -> UIViewController {
         let controller = UIViewController()
         let scrollView = UIScrollView()
@@ -92,7 +98,7 @@ final class PagesController: SPPageViewController, SPPageViewControllerDataSourc
 
 打开 [StickyPagerDemo.xcodeproj](Examples/StickyPagerDemo/StickyPagerDemo.xcodeproj)，选择共享 scheme `StickyPagerDemo`，选择 iOS 模拟器并运行。真机运行需自行在 Xcode 中配置 Team。
 
-首页提供两个纵向排列的入口：「打开演示」继续使用原有导航栈；「系统容器演示」全屏打开 `UITabBarController → UINavigationController → DemoPager`，其中 `DemoPager` 是 `SPPageViewController` 的子类。系统标签分为「联动演示」和「布局说明」，两个标签各自持有导航控制器，均可通过「关闭」回到首页。实现见 [DemoSystemContainer.swift](Examples/StickyPagerDemo/StickyPagerDemo/DemoSystemContainer.swift)。
+首页提供两个纵向排列的入口：「打开演示」继续使用原有导航栈；「系统容器演示」全屏打开 `UITabBarController → UINavigationController → DemoPager`，其中 `DemoPager` 是 `PageViewController` 的子类。系统标签分为「联动演示」和「布局说明」，两个标签各自持有导航控制器，均可通过「关闭」回到首页。实现见 [DemoSystemContainer.swift](Examples/StickyPagerDemo/StickyPagerDemo/DemoSystemContainer.swift)。
 
 系统容器场景把状态移到导航栏并隐藏原有底部工具栏，便于观察系统 Tab Bar 的安全区域贡献。Header 背景及子页面根视图仍延伸到容器边界，组件标签栏在顶部安全区域下缘吸顶；列表保留 UIKit 自动 `adjustedContentInset` 和滚动指示器安全区域处理，不手动叠加系统栏高度。系统标签控件可位于底部、iPad 顶部或 Duo 侧边，布局与验证以实际安全区域和控件 frame 为准，不仅凭设备方向推断其位置。「页面」菜单仍可切换 Header 类型、高度和页面配置。
 
@@ -111,15 +117,15 @@ final class PagesController: SPPageViewController, SPPageViewControllerDataSourc
 
 | 接口 | 用途 |
 | --- | --- |
-| `SPPageViewController` | 容器入口，可直接使用或继承 |
-| `SPPageViewControllerDataSource` | 页面数量、唯一稳定标识、控制器和标签数据 |
-| `SPPageViewControllerDelegate` | 完成选中、连续分页进度、Header 状态与进度 |
-| `SPPageLayout` | Header 总高度、保留高度、标签栏高度 |
-| `SPHeaderState` | `expanded`、`collapsing`、`collapsed` |
-| `SPTabBar` / `SPTabBarItem` | 可滚动标签栏与继承 UIBarItem 的动态标签对象 |
-| `SPTabBarVisualStyle` | 与业务内容和布局独立的淡化、缩放、连续颜色与指示器拉伸预设 |
-| `SPTabBarAnimationStyle` | 程序选择的平滑／弹簧运动方式，独立于视觉预设 |
-| `SPTabBarContentDelegate` / `SPTabBarContent` / `SPTabBarContentItem` / `SPTabBarContentContext` | 自定义标签 UI 的配置、尺寸、单项快照及显式环境 |
+| `PageViewController` | 容器入口，可直接使用或继承 |
+| `PageViewControllerDataSource` | 页面数量、唯一稳定标识、控制器和标签数据 |
+| `PageViewControllerDelegate` | 完成选中、连续分页进度、Header 状态与进度 |
+| `PageLayout` | Header 总高度、保留高度、标签栏高度 |
+| `HeaderState` | `expanded`、`collapsing`、`collapsed` |
+| `TabBar` / `TabBarItem` | 可滚动标签栏与继承 UIBarItem 的动态标签对象 |
+| `TabBarVisualStyle` | 与业务内容和布局独立的淡化、缩放、连续颜色与指示器拉伸预设 |
+| `TabBarAnimationStyle` | 程序选择的平滑／弹簧运动方式，独立于视觉预设 |
+| `TabBarContentDelegate` / `TabBarContent` / `TabBarContentItem` / `TabBarContentContext` | 自定义标签 UI 的配置、尺寸、单项快照及显式环境 |
 
 数据源和代理均为弱引用；需要由业务方持有。选择与分页事件代理提供默认实现；自定义内容代理需要实现内容提供方法。
 
@@ -140,27 +146,27 @@ final class PagesController: SPPageViewController, SPPageViewControllerDataSourc
 
 | 类型 | 基类／形态 | 职责 |
 | --- | --- | --- |
-| `SPTabBar` | `UIView` | 自绘、可滚动、分页进度联动 |
-| `SPTabBarItem` | `UIBarItem` | 标签内容、对象身份、动态更新 |
-| `SPTabBarAppearance` | `UIBarAppearance` | 栏背景、阴影、选中标识、复制与安全归档 |
-| `SPTabBarItemAppearance` | `struct` | 状态外观集合 |
-| `SPTabBarLayoutConfiguration` | `struct` | 项宽策略、整组对齐、间距与外围留白 |
-| `SPTabBarDefaultContentLayout` | `struct` | 内置图文排列、内部留白、图标尺寸与最小高度 |
-| `SPTabBarItemStateAppearance` | `struct` | 单个状态的文字、图标和角标样式 |
+| `TabBar` | `UIView` | 自绘、可滚动、分页进度联动 |
+| `TabBarItem` | `UIBarItem` | 标签内容、对象身份、动态更新 |
+| `TabBarAppearance` | `UIBarAppearance` | 栏背景、阴影、选中标识、复制与安全归档 |
+| `TabBarItemAppearance` | `struct` | 状态外观集合 |
+| `TabBarLayoutConfiguration` | `struct` | 项宽策略、整组对齐、间距与外围留白 |
+| `TabBarDefaultContentLayout` | `struct` | 内置图文排列、内部留白、图标尺寸与最小高度 |
+| `TabBarItemStateAppearance` | `struct` | 单个状态的文字、图标和角标样式 |
 
 `UIBarItem` 是抽象基类，本库显式实现其属性存储、变更通知和归档；Item／State 外观不负责栏背景，因此不继承 `UIBarAppearance`。
 
-`SPTabBarItem` 是 `@MainActor final class`，继承 `UIBarItem`，按对象身份区分标签。沿用基类的可选 `title`、`image`、`tag`、`isEnabled`、状态文字属性及无障碍属性，增加 `selectedImage`、`badgeValue`、`badgeColor`、`standardAppearance`。修改属性后自动刷新所有宿主，无需重载页面。宿主采用弱引用；同一对象可用于多个标签栏，同一个栏内不允许重复对象。它不再具有值语义，属性读写均受 `MainActor` 隔离。
+`TabBarItem` 是 `@MainActor final class`，继承 `UIBarItem`，按对象身份区分标签。沿用基类的可选 `title`、`image`、`tag`、`isEnabled`、状态文字属性及无障碍属性，增加 `selectedImage`、`badgeValue`、`badgeColor`、`standardAppearance`。修改属性后自动刷新所有宿主，无需重载页面。宿主采用弱引用；同一对象可用于多个标签栏，同一个栏内不允许重复对象。它不再具有值语义，属性读写均受 `MainActor` 隔离。
 
 ```swift
-let favorites = SPTabBarItem(
+let favorites = TabBarItem(
     title: "收藏",
     image: UIImage(systemName: "star"),
     selectedImage: UIImage(systemName: "star.fill")
 )
 favorites.badgeValue = "12" // nil 隐藏，空字符串显示圆点
-let tabs = SPTabBar()
-tabs.items = [SPTabBarItem(title: "推荐"), favorites]
+let tabs = TabBar()
+tabs.items = [TabBarItem(title: "推荐"), favorites]
 tabs.selectedItem = favorites
 favorites.title = "我的收藏" // 自动更新标题和布局
 ```
@@ -169,12 +175,12 @@ favorites.title = "我的收藏" // 自动更新标题和布局
 
 `items` 可以直接设置，也可调用 `setItems(_:)`；重复对象导致整次更新被拒绝。重排按对象身份保留选择，选中对象被移除则清空。`selectedItem` 可以设为 nil；不属于 items 的对象会被拒绝并保留原选择。`selectedIndex` 是只读索引映射；索引选择方法仍作为便利入口保留。`setSelectedIndex(nil, animated:)` 明确清空选择；负数或越界索引忽略，保留选择、滚动、动画及分页进度。分页容器的 `setSelectedIndex(_:animated:)` 和稳定页面 ID 规则不变。
 
-`delegate` 是弱引用，必须由业务方持有。`tabBar(_:shouldSelect:)` 可以否决标签点击；`tabBar(_:didSelect:)` 只在标签点击成功提交后调用，重复点击当前项也通知一次。程序化选择不会发送标签栏代理事件。独立标签栏自行提交选择；嵌入 `SPPageViewController` 后由容器在切页完成时提交，取消、中断、重载或替换栏会废弃旧点击请求。切页动画尚未结束时，连续点击同一目标标签会沿用当前动画，不回到旧页重新开始，完成后只提交一次点击回调；点击其他标签仍可取消并接管转场。程序化 `setSelectedIndex(_:animated:)` 保持新请求接管语义，包括 `animated: false` 的立即切换。页面手势和程序化切页由 `SPPageViewControllerDelegate` 报告。视觉选中样式与逻辑提交分开：容器接受点击后立即显示目标标签的选中外观；分页拖动到达 50% 时预览目标项，退回阈值以下恢复起始项；取消或重载恢复已提交项。`selectedIndex`、无障碍选中标记及代理回调仍在页面提交后更新；视觉预览不额外发送回调。`isEnabled = false` 仅禁止点击和无障碍激活，不阻止滑动或程序化进入对应页面。
+`delegate` 是弱引用，必须由业务方持有。`tabBar(_:shouldSelect:)` 可以否决标签点击；`tabBar(_:didSelect:)` 只在标签点击成功提交后调用，重复点击当前项也通知一次。程序化选择不会发送标签栏代理事件。独立标签栏自行提交选择；嵌入 `PageViewController` 后由容器在切页完成时提交，取消、中断、重载或替换栏会废弃旧点击请求。切页动画尚未结束时，连续点击同一目标标签会沿用当前动画，不回到旧页重新开始，完成后只提交一次点击回调；点击其他标签仍可取消并接管转场。程序化 `setSelectedIndex(_:animated:)` 保持新请求接管语义，包括 `animated: false` 的立即切换。页面手势和程序化切页由 `PageViewControllerDelegate` 报告。视觉选中样式与逻辑提交分开：容器接受点击后立即显示目标标签的选中外观；分页拖动到达 50% 时预览目标项，退回阈值以下恢复起始项；取消或重载恢复已提交项。`selectedIndex`、无障碍选中标记及代理回调仍在页面提交后更新；视觉预览不额外发送回调。`isEnabled = false` 仅禁止点击和无障碍激活，不阻止滑动或程序化进入对应页面。
 
-`SPTabBarAppearance` 继承 `UIBarAppearance`，复用背景材质、颜色、图片、阴影和三种 configureWith…Background 方法，支持 NSCopying 与 NSSecureCoding；`SPTabBarItemAppearance`、`SPTabBarItemStateAppearance` 保持主线程值类型。赋值给栏或 Item 时复制 Appearance，后续修改原对象不会影响宿主；通过宿主的 `standardAppearance` getter 修改当前实例或嵌套状态会立即刷新。选中 Item 的 `standardAppearance` 非 nil 时覆盖栏级外观，取消覆盖后回退到栏级设置。Item 的 `setTitleTextAttributes(_:for:)` 支持 font、foregroundColor、shadow，并优先于相应外观状态；未配置的状态使用 normal 属性。
+`TabBarAppearance` 继承 `UIBarAppearance`，复用背景材质、颜色、图片、阴影和三种 configureWith…Background 方法，支持 NSCopying 与 NSSecureCoding；`TabBarItemAppearance`、`TabBarItemStateAppearance` 保持主线程值类型。赋值给栏或 Item 时复制 Appearance，后续修改原对象不会影响宿主；通过宿主的 `standardAppearance` getter 修改当前实例或嵌套状态会立即刷新。选中 Item 的 `standardAppearance` 非 nil 时覆盖栏级外观，取消覆盖后回退到栏级设置。Item 的 `setTitleTextAttributes(_:for:)` 支持 font、foregroundColor、shadow，并优先于相应外观状态；未配置的状态使用 normal 属性。
 
 ```swift
-let appearance = SPTabBarAppearance()
+let appearance = TabBarAppearance()
 appearance.configureWithOpaqueBackground() // 也可使用默认材质或透明背景配置
 appearance.backgroundColor = .secondarySystemBackground
 tabs.standardAppearance = appearance // 复制配置，不共享可变外观
@@ -190,7 +196,7 @@ tabs.indicatorStyle = .capsule
 
 ### 标签布局与默认尺寸规范
 
-`SPTabBar.layoutConfiguration` 是标签组布局的统一值类型配置。项宽策略 `itemSizing` 与整组 `alignment` 独立；默认 `.content` + `.leading`。
+`TabBar.layoutConfiguration` 是标签组布局的统一值类型配置。项宽策略 `itemSizing` 与整组 `alignment` 独立；默认 `.content` + `.leading`。
 
 | 项宽策略 | 分配规则 |
 | --- | --- |
@@ -219,7 +225,7 @@ tabs.layoutConfiguration = layout
 
 布局先从栏宽扣除左右安全区域与附件，再扣除配置中的水平留白和项间距。`maximumItemWidth` 只影响 `.content`，小于最小宽度时以最小宽度为准；其他策略保留该配置但不使用它。最小项宽默认 44，间距默认 0；负数归零，非有限最小宽度回退到 44、非有限间距归零、非有限最大宽度视为不限。固定宽度非有限时回退到 44。有限长度最多 1,000,000 pt。
 
-自定义自动内容先求理想宽度，再按最终分配宽度测高。`.balanced` 和 `.equal` 在首选测量阶段尝试视口内的宽度；`.content` 和 `.fixed` 先取自然宽度，随后由统一分配器限制。`.equal`、`.fixed` 和设置上限的 `.content` 要求内容支持压缩或换行，业务 required 最小宽度不会撑开最终 Cell。内置长标题在这些策略下截断；显式 `SPTabBarContent.size` 仍是理想尺寸覆盖，不是最终 Cell 尺寸。
+自定义自动内容先求理想宽度，再按最终分配宽度测高。`.balanced` 和 `.equal` 在首选测量阶段尝试视口内的宽度；`.content` 和 `.fixed` 先取自然宽度，随后由统一分配器限制。`.equal`、`.fixed` 和设置上限的 `.content` 要求内容支持压缩或换行，业务 required 最小宽度不会撑开最终 Cell。内置长标题在这些策略下截断；显式 `TabBarContent.size` 仍是理想尺寸覆盖，不是最终 Cell 尺寸。
 
 `defaultContentLayout` 只控制内置图文及回退项，不影响自定义内容内部布局：
 
@@ -239,7 +245,7 @@ tabs.defaultContentLayout = content
 
 ### 栏高策略与布局所有权
 
-容器通过 `SPPageLayout.tabBarSizing` 决定实际栏高：
+容器通过 `PageLayout.tabBarSizing` 决定实际栏高：
 
 ```swift
 pager.layout.tabBarSizing = .content(minimum: 44) // 默认，随内容或附件增高
@@ -252,7 +258,7 @@ pager.layout.tabBarSizing = .content(minimum: 0) // 无宿主高度下限，仍�
 
 容器负责整栏 frame、Header 吸顶位置及页面安全区域贡献；标签栏负责 Item、附件和指示器的内部几何；自定义内容负责自己的内部视图。背景和分隔线继续铺满栏宽，交互内容避让左右安全区域。
 
-Demo Header 的品牌名单行显示并按可用宽度缩放，说明文字独立换行，两者继续响应 Dynamic Type。“高度”按钮的 220／300 pt 是演示内容的高度下限。大字号时，Demo 按实际文字高度加顶部安全区域自动增高；字号恢复或旋转后重新测量，避免文字被标签栏截断。该适配由 Demo 自己负责，框架的 `SPPageLayout.headerHeight` 仍表示业务指定的 Header 总高度。
+Demo Header 的品牌名单行显示并按可用宽度缩放，说明文字独立换行，两者继续响应 Dynamic Type。“高度”按钮的 220／300 pt 是演示内容的高度下限。大字号时，Demo 按实际文字高度加顶部安全区域自动增高；字号恢复或旋转后重新测量，避免文字被标签栏截断。该适配由 Demo 自己负责，框架的 `PageLayout.headerHeight` 仍表示业务指定的 Header 总高度。
 
 ### 布局 API 迁移
 
@@ -270,7 +276,7 @@ Demo Header 的品牌名单行显示并按可用宽度缩放，说明文字独�
 
 旧 `tabBarHeight` 属性和带该标签的初始化仍作为兼容入口，正值表示最小高度、0 或负值隐藏；读取内容策略返回下限，读取固定策略返回固定值，不表示实际测量高度。`.content(minimum: 0)` 与隐藏明确不同。
 
-布局配置不进入 Appearance 复制或安全归档。历史 Appearance 中的 `SP.layout` 字段不再控制图文排列，需要业务显式迁移到 `defaultContentLayout.imagePlacement`；其他外观字段继续解码。Item 的 `standardAppearance` 仍保持“选中时覆盖整栏主题”的现有语义，但不再切换图文排列。本轮保留内容模式、指示器模式和代理入口，以及原有交互回调语义。
+布局配置不进入 Appearance 复制或安全归档。图文排列由 `defaultContentLayout.imagePlacement` 控制。Item 的 `standardAppearance` 仍保持“选中时覆盖整栏主题”的现有语义，但不再切换图文排列。本轮保留内容模式、指示器模式和代理入口，以及原有交互回调语义。
 
 Demo 的“页面”与“标签外观 → 配置”均提供“标签布局模式”和“默认内容尺寸”。前者包含均衡、等宽、内容居中、起始／末尾对齐和固定宽度居中；后者提供默认、紧凑和宽松图文。切换布局只更新项宽和对齐，保留间距、附件、方向、内容及当前选择。自定义卡片仍根据等宽策略选择紧凑内容；最终尺寸上下文和自定义几何协议留待后续阶段。
 
@@ -329,7 +335,7 @@ tabs.invalidateAccessoryLayout()
 
 附件由标签栏强持有，框架管理 frame、承载区域和裁切，不应与其他宿主共享，也不要添加连接附件与标签栏的外部定位约束。同一对象不能同时用于两端，跨端重复赋值会忽略该次操作并保留原状态；替换或移除后旧附件从框架层级移除。正常情况下附件保持理想尺寸并垂直居中；两端理想宽度总和超过安全宽度时，按宽度比例分配不重叠的区域，分别朝逻辑外侧对齐并裁切，标签视口可以缩为零。恢复宽度后恢复正常显示；固定栏高不足时也在栏内裁切，不扩大栏外点击范围。
 
-建议高度为 `max(标签内容高度 + top + bottom, leading 附件高度, trailing 附件高度)`。内容高度使用扣除附件和水平留白后的宽度测量。容器使用 `SPPageLayout.tabBarSizing`：内容策略测量建议高度，固定策略裁切，`.hidden` 隐藏整个标签栏及附件。候选 `sizeThatFits(_:)` 不修改当前附件 frame、Cell、偏移或指示器。附件内容、内部约束或可见性变化后调用 `invalidateAccessoryLayout()`；替换附件、修改留白、旋转、安全区域和相关 traits 变化由框架安排更新。
+建议高度为 `max(标签内容高度 + top + bottom, leading 附件高度, trailing 附件高度)`。内容高度使用扣除附件和水平留白后的宽度测量。容器使用 `PageLayout.tabBarSizing`：内容策略测量建议高度，固定策略裁切，`.hidden` 隐藏整个标签栏及附件。候选 `sizeThatFits(_:)` 不修改当前附件 frame、Cell、偏移或指示器。附件内容、内部约束或可见性变化后调用 `invalidateAccessoryLayout()`；替换附件、修改留白、旋转、安全区域和相关 traits 变化由框架安排更新。
 
 #### UI／UX 行为
 
@@ -349,15 +355,15 @@ tabs.invalidateAccessoryLayout()
 
 ### 选中指示器
 
-`SPTabBar.IndicatorStyle` 定义在标签栏中，包含 `.capsule`、`.underline`、`.custom`、`.none`，默认 `.underline`。它与 `ContentStyle` 独立：两种内置样式直接提供默认布局和颜色；`.custom` 启用几何代理与自定义视图；`.none` 表示不使用指示器，跳过几何计算和渲染，不调用自定义扩展点，标签选择、文字状态和分页照常工作。
+`TabBar.IndicatorStyle` 定义在标签栏中，包含 `.capsule`、`.underline`、`.custom`、`.none`，默认 `.underline`。它与 `ContentStyle` 独立：两种内置样式直接提供默认布局和颜色；`.custom` 启用几何代理与自定义视图；`.none` 表示不使用指示器，跳过几何计算和渲染，不调用自定义扩展点，标签选择、文字状态和分页照常工作。
 
-未显式覆盖时，胶囊在标签四周内缩 4 pt，使用 `.tertiarySystemFill`；默认线条与当前标题等宽、在 Item 底部对齐、高 3 pt，颜色跟随 `SPTabBar.tintColor`；纯图标项回退到图标区域，自定义内容使用 `indicatorContentRect` 的水平范围（未声明时回退到整项），并限制到 Item 内。显式 `indicatorLayout = .underline` 与默认频道线条一致，也可使用 `.underline(width: .fixed(20))` 固定宽度并居中对齐文字；固定宽度不受文字宽度限制。同一固定宽度用于所有 Item 时，默认线性插值的分页只移动、不伸缩；显式启用拉伸预设后允许中间帧变宽。自定义模式缺少几何代理时使用布局配置或胶囊几何，缺少视图时使用内置绘制，默认颜色跟随选中文字。切回内置样式或 `.none` 保留自定义对象，但不调用代理或视图更新。
+未显式覆盖时，胶囊在标签四周内缩 4 pt，使用 `.tertiarySystemFill`；默认线条与当前标题等宽、在 Item 底部对齐、高 3 pt，颜色跟随 `TabBar.tintColor`；纯图标项回退到图标区域，自定义内容使用 `indicatorContentRect` 的水平范围（未声明时回退到整项），并限制到 Item 内。显式 `indicatorLayout = .underline` 与默认频道线条一致，也可使用 `.underline(width: .fixed(20))` 固定宽度并居中对齐文字；固定宽度不受文字宽度限制。同一固定宽度用于所有 Item 时，默认线性插值的分页只移动、不伸缩；显式启用拉伸预设后允许中间帧变宽。自定义模式缺少几何代理时使用布局配置或胶囊几何，缺少视图时使用内置绘制，默认颜色跟随选中文字。切回内置样式或 `.none` 保留自定义对象，但不调用代理或视图更新。
 
-Appearance 的 `indicatorLayout` 和 `indicatorColor` 默认均为 nil，表示采用当前样式的默认值；显式配置优先于样式，切换样式不会清除配置，设回 nil 恢复当前样式默认值。下划线颜色不随 Item 标题属性或 `selected.titleColor` 改变；优先级为显式 `indicatorColor` → 栏 `tintColor`，运行时更新主题色立即生效。指示器是否启用统一由 `SPTabBar.indicatorStyle` 控制；`.none` 表示不需要指示器，切回其他模式时按当前选择或分页进度恢复显示。
+Appearance 的 `indicatorLayout` 和 `indicatorColor` 默认均为 nil，表示采用当前样式的默认值；显式配置优先于样式，切换样式不会清除配置，设回 nil 恢复当前样式默认值。下划线颜色不随 Item 标题属性或 `selected.titleColor` 改变；优先级为显式 `indicatorColor` → 栏 `tintColor`，运行时更新主题色立即生效。指示器是否启用统一由 `TabBar.indicatorStyle` 控制；`.none` 表示不需要指示器，切回其他模式时按当前选择或分页进度恢复显示。
 
 Demo 默认启用“自动匹配内容”：完整卡片和固定栏高下的紧凑卡片仅通过边框及标题颜色表达选择，不叠加下划线；内置图文和纯文字继续使用标题下划线，紧凑自定义文字排除两侧各 12 pt 的内部留白。内置标题按选中态文字布局宽度测量，不计入 Item 留白、图标或角标，也不为贴合字形边缘统一减去固定宽度。应在静止选中态比较宽度，分页过程中仍对两个端点插值。
 
-在“指示器”菜单显式选择下划线、胶囊或自定义视图后，选择会跨内容切换保留；再次选择“自动匹配内容”恢复上述默认规则。卡片显式使用下划线时，对齐可见卡片边界（完整卡片排除左右各 4 pt 的外部留白），固定宽度仍遵守显式配置。Demo 通过现有 `SPTabBarIndicatorLayoutDelegate` 按最终 Item 几何计算自定义端点，不依赖可见 Cell；框架的内容／指示器独立组合 API 及选中回调时机保持不变。
+在“指示器”菜单显式选择下划线、胶囊或自定义视图后，选择会跨内容切换保留；再次选择“自动匹配内容”恢复上述默认规则。卡片显式使用下划线时，对齐可见卡片边界（完整卡片排除左右各 4 pt 的外部留白），固定宽度仍遵守显式配置。Demo 通过现有 `TabBarIndicatorLayoutDelegate` 按最终 Item 几何计算自定义端点，不依赖可见 Cell；框架的内容／指示器独立组合 API 及选中回调时机保持不变。
 
 ```swift
 // 内置底部线条；nil 颜色始终跟随标签栏的 tintColor。
@@ -367,7 +373,7 @@ tabs.indicatorStyle = .underline
 tabs.standardAppearance.indicatorLayout = .underline
 
 // 固定宽度；预设仍是可继续调整的值类型配置。
-var underline = SPTabBarIndicatorLayout.underline(width: .fixed(20))
+var underline = TabBarIndicatorLayout.underline(width: .fixed(20))
 underline.height = 4
 underline.offset.y = -3
 underline.cornerRadius = .fixed(1) // .fixed(0) 为直角，.automatic 自动形成圆头。
@@ -384,7 +390,7 @@ tabs.indicatorStyle = .capsule
 tabs.indicatorStyle = .underline
 
 // 顶部居中、固定尺寸；只调位置和尺寸无需创建自定义视图。
-var layout = SPTabBarIndicatorLayout()
+var layout = TabBarIndicatorLayout()
 layout.width = .fixed(24)
 layout.height = 4
 layout.verticalAlignment = .top
@@ -425,16 +431,16 @@ tabs.indicatorStyle = .underline
 
 Demo 的“指示器”菜单提供“固定宽度下划线（20 pt）”及“指示器圆角”选项，可与“长短标题演示”组合体验。
 
-迁移说明：`width` 和 `cornerRadius` 现在使用枚举，原先数值改为 `.fixed(value)`，nil 改为 `.automatic`；下划线工厂的宽度参数 `.content` 改为 `.automatic`，`Reference.content` 保持原义。历史 Appearance 归档中的数值、null 和缺省宽度字段仍可读取，编码继续使用旧数值格式；历史圆角数值及缺省字段也保持兼容。显式 `.underline` 现在与文字等宽；若需要原先 Item 左右内缩 12 pt 的效果，可从 `SPTabBarIndicatorLayout()` 创建布局，设置 `height = 3`、`verticalAlignment = .bottom`、`horizontalInset = 12` 和 `limitsSizeToReference = true`。`reference` 默认为 `.item`；已有归档保存的显式 Item 几何保持原值。
+迁移说明：`width` 和 `cornerRadius` 现在使用枚举，原先数值改为 `.fixed(value)`，nil 改为 `.automatic`；下划线工厂的宽度参数 `.content` 改为 `.automatic`，`Reference.content` 保持原义。布局值归档时，宽度和圆角使用可选数值字段。显式 `.underline` 现在与文字等宽；若需要原先 Item 左右内缩 12 pt 的效果，可从 `TabBarIndicatorLayout()` 创建布局，设置 `height = 3`、`verticalAlignment = .bottom`、`horizontalInset = 12` 和 `limitsSizeToReference = true`。`reference` 默认为 `.item`；已有归档保存的显式 Item 几何保持原值。
 
-默认内容区域来自独立布局副本中 UIButton 实际呈现的文字和图片，不含角标；屏幕外标签也可解析。自定义内容通过 `SPTabBarContent.indicatorContentRect` 提供最终 Cell 局部坐标的区域，nil 或非法值回退到整项。随可用宽度变化的复杂区域可以在下面的几何代理中根据 `itemFrame` 自行计算。
+默认内容区域来自独立布局副本中 UIButton 实际呈现的文字和图片，不含角标；屏幕外标签也可解析。自定义内容通过 `TabBarContent.indicatorContentRect` 提供最终 Cell 局部坐标的区域，nil 或非法值回退到整项。随可用宽度变化的复杂区域可以在下面的几何代理中根据 `itemFrame` 自行计算。
 
 ```swift
 @MainActor
-final class IndicatorGeometry: SPTabBarIndicatorLayoutDelegate {
+final class IndicatorGeometry: TabBarIndicatorLayoutDelegate {
     func tabBar(
-        _ tabBar: SPTabBar,
-        indicatorFrameFor context: SPTabBarIndicatorLayoutContext
+        _ tabBar: TabBar,
+        indicatorFrameFor context: TabBarIndicatorLayoutContext
     ) -> CGRect? {
         CGRect(
             x: context.contentFrame.midX - 16,
@@ -448,15 +454,15 @@ final class IndicatorGeometry: SPTabBarIndicatorLayoutDelegate {
 // 宿主通过属性强持有 geometry，标签栏仅弱引用它。
 tabs.indicatorStyle = .custom
 tabs.indicatorLayoutDelegate = geometry
-// 如需自定义绘制，再设置 SPTabBarIndicatorView 子类。
+// 如需自定义绘制，再设置 TabBarIndicatorView 子类。
 tabs.indicatorView = customIndicatorView
 ```
 
 几何代理优先于布局配置；返回 nil 或含负尺寸、非有限值等非法 CGRect 时回退到配置布局，零尺寸可隐藏某项。上下文包括 Item、逻辑索引、标签区域、内容区域、安全视口对应区域、布局方向、traits 和布局配置。所有 frame 使用 Collection View 的滚动内容坐标系，框架负责滚动转换，不要再次减去 contentOffset。回调可能处理屏幕外项，应保持同步、无副作用，不修改标签栏、不依赖调用次数。外部数据变化后调用 `reloadIndicator()`。
 
-自定义视图继承 `SPTabBarIndicatorView`，在 `update(_:)` 中读取来源/目标索引、连续进度、当前 frame、颜色和圆角；索引为 nil 表示对应端点没有选中项。框架强持有视图并管理 frame、隐藏、层级与交互；业务只布局内部子视图，不修改根视图 frame/transform。替换或设为 nil 会移除旧视图；不能把同一视图交给多个标签栏。代理和视图不进入 Appearance 的复制与归档；布局值和颜色可以复制与安全归档。
+自定义视图继承 `TabBarIndicatorView`，在 `update(_:)` 中读取来源/目标索引、连续进度、当前 frame、颜色和圆角；索引为 nil 表示对应端点没有选中项。框架强持有视图并管理 frame、隐藏、层级与交互；业务只布局内部子视图，不修改根视图 frame/transform。替换或设为 nil 会移除旧视图；不能把同一视图交给多个标签栏。代理和视图不进入 Appearance 的复制与归档；布局值和颜色可以复制与安全归档。
 
-指示器是装饰，不参与标签宽度、栏高或点击区域测量；需要预留空间时，在标签内容中提供留白，并用 `SPPageLayout.tabBarSizing` 的内容下限或独立宿主栏高保证空间。允许超出单项，但始终随内容滚动并裁剪到扣除附件后的标签视口，不能跨到附件、Header 或页面上。前景/背景层都不拦截触摸，也不增加无障碍焦点。
+指示器是装饰，不参与标签宽度、栏高或点击区域测量；需要预留空间时，在标签内容中提供留白，并用 `PageLayout.tabBarSizing` 的内容下限或独立宿主栏高保证空间。允许超出单项，但始终随内容滚动并裁剪到扣除附件后的标签视口，不能跨到附件、Header 或页面上。前景/背景层都不拦截触摸，也不增加无障碍焦点。
 
 点击、程序化切换和分页共享位置与宽高插值。标签栏的滚动动画独立于指示器是否存在，`.none` 或零尺寸指示器不会关闭标签栏的滚动动画。自定义指示器在程序动画开始时先接收 `progress = 0` 和起始 frame，再按动画进度更新；连续点击从当前 frame 接续，不提前发送目标完成态。取消返回选中项；分页期间修改指示器配置或栏尺寸会保留进度并重新计算端点，程序动画期间修改配置则落到当前选中项，保留已有滚动偏移。每项几何使用该 Item 的 Appearance 或栏级回退；颜色、层级和圆角使用当前已选 Item 的外观，提交选择时更新；Item 外观不会改变标签栏的 `indicatorStyle`。内置图文的默认及显式下划线预设均按各端点的选中态标题（纯图标时为选中态图标）测量，避免分页完成后因字重改变再伸缩一次；此测量不提前改变可见标题或提交选择，取消时恢复原端点。显式 `.content` 布局仍使用当前实际内容区域，自定义内容仍使用其声明的区域。交互分页按手势进度更新，减少动态效果时程序化选择直接完成。
 
@@ -469,7 +475,7 @@ tabs.indicatorView = customIndicatorView
 ```swift
 pager.tabBar.visualStyle = .fadeAndStretch
 // 或仅开启一类效果：.fade / .stretch / .colorTransition / .scale；恢复默认使用 .standard。
-var style = SPTabBarVisualStyle.fadeAndStretch
+var style = TabBarVisualStyle.fadeAndStretch
 style.unselectedAlpha = 0.7
 style.interpolatesDefaultColors = true // 可与淡化、拉伸组合
 style.unselectedScale = 0.94 // 未选中略小，选中恢复原尺寸
@@ -500,7 +506,7 @@ pager.tabBar.selectionAnimationStyle = .spring
 pager.tabBar.visualStyle = .scale // 可选：同时让内容缩放回弹
 ```
 
-`.spring` 使用同一时钟驱动指示器中心和内容缩放，最多 0.5 秒，末段平滑收敛到零速度；指示器宽高仍按既有有界几何插值，允许与拉伸组合。颜色、透明度、自定义内容的 `spSelectionProgress`、自定义指示器的 `state.progress` 及标签栏偏移仍在 0.25 秒内有界完成；`state.progress` 不再代表弹簧中心几何的插值比例。默认样式不受影响。内容的装饰性缩放权重限制在 -0.15...1.15：例如 `.scale` 的比例约束为 0.931...1.009；布局和命中区域不变，视觉仍受标签视口裁切。这个内部权重不传给业务内容配置。
+`.spring` 使用同一时钟驱动指示器中心和内容缩放，最多 0.5 秒，末段平滑收敛到零速度；指示器宽高仍按既有有界几何插值，允许与拉伸组合。颜色、透明度、自定义内容的 `selectionProgress`、自定义指示器的 `state.progress` 及标签栏偏移仍在 0.25 秒内有界完成；`state.progress` 不再代表弹簧中心几何的插值比例。默认样式不受影响。内容的装饰性缩放权重限制在 -0.15...1.15：例如 `.scale` 的比例约束为 0.931...1.009；布局和命中区域不变，视觉仍受标签视口裁切。这个内部权重不传给业务内容配置。
 
 连续程序改选保留指示器内容坐标中的中心位置与速度、各项缩放状态与速度；滚动偏移仍采用原有有界插值，不承诺其速度连续。手指分页接管保留当前呈现位置，随后直接跟随分页进度，不保留程序速度或额外松手回弹。交互取消、尺寸／布局变化、重排和减少动态效果通知继续使用现有收敛规则；程序动画中切换动画方式会落到当前选中项，保留手动偏移。没有新增公开完成回调，也不改变选中提交时机。阻尼参数当前固定，未开放质量／刚度或手势速度接口。
 
@@ -510,7 +516,7 @@ Demo 的“视觉与动画 → 选择动画”可切换平滑／弹簧；`--spri
 
 默认标签宽度按正常、选中、禁用状态的最大内容尺寸预留，避免选择时字体变化导致跳动。默认 `.content` + `.leading` 使用各项内容宽度与 `minimumItemWidth` 的较大值，靠逻辑起始端排列，不拉伸余量；总需求超出视口则横向滚动。默认最小项宽为 44 pt，默认图文高度仍至少 44 pt；选中项尽量居中，首尾受内容边界限制。布局和字体变化重新对齐，普通刷新保留用户手动滚动位置。RTL 仅反转视觉顺序，逻辑索引不变。
 
-`SPTabBar.layoutConfiguration.itemSpacing` 控制相邻 Item 布局区域之间的固定水平间距，默认 `0`，适用于默认、自定义和回退内容。它不属于 Item 内部留白，不计入 `minimumItemWidth`，也不替代标签栏两侧 Safe Area；首尾不额外增加间距。负值和非有限值归零，超过 1,000,000 pt 截到该上限。
+`TabBar.layoutConfiguration.itemSpacing` 控制相邻 Item 布局区域之间的固定水平间距，默认 `0`，适用于默认、自定义和回退内容。它不属于 Item 内部留白，不计入 `minimumItemWidth`，也不替代标签栏两侧 Safe Area；首尾不额外增加间距。负值和非有限值归零，超过 1,000,000 pt 截到该上限。
 
 ```swift
 tabs.layoutConfiguration.itemSpacing = 16 // 相邻 Item 之间留出 16 pt
@@ -525,24 +531,24 @@ tabs.layoutConfiguration.minimumItemWidth = 44 // 单个 Item 的最小布局宽
 
 分页和非相邻选择继续共享选中标识与居中偏移的连续进度；连续点击从当前位置接续。按住标签按钮后横向拖动时允许 Collection View 接管手势。自定义栏可重写 `setItems(_:)`、`setSelectedItem(_:animated:)` 和 `setTransitionProgress(from:to:progress:)`，调用 super 保持模型同步，使用 `requestSelection(of:)` 发送用户请求。通过 `pager.tabBar = CustomTabBar()` 替换。
 
-迁移旧代码：将 `onSelect` 替换为 `SPTabBarDelegate`；自定义点击调用 `requestSelection(of:)`；持有并修改 Item 对象，避免复制结构体的假设；读取 title 时处理 nil。Demo 启动页的“标签外观”提供独立标签栏，分页 Demo 的“页面”菜单可切换图文、角标、禁用和指示器样式。首版未提供 scrollEdgeAppearance、More 导航或系统编辑排序。NSCoding 保存 Item 的基类属性、自定义图片、角标与 Appearance；Appearance 的复制和安全归档保留背景、选中标识、布局和状态样式。
+迁移旧代码：将 `onSelect` 替换为 `TabBarDelegate`；自定义点击调用 `requestSelection(of:)`；持有并修改 Item 对象，避免复制结构体的假设；读取 title 时处理 nil。Demo 启动页的“标签外观”提供独立标签栏，分页 Demo 的“页面”菜单可切换图文、角标、禁用和指示器样式。首版未提供 scrollEdgeAppearance、More 导航或系统编辑排序。NSCoding 保存 Item 的基类属性、自定义图片、角标与 Appearance；Appearance 的复制和安全归档保留背景、选中标识、布局和状态样式。
 
 例如，旧 `onSelect` 中的业务通知迁移到代理。嵌入分页容器时，代理无需再调用容器切页；内部协调负责完成该操作。
 
 ```swift
-final class ScreenController: UIViewController, SPTabBarDelegate {
-    let pager = SPPageViewController()
+final class ScreenController: UIViewController, TabBarDelegate {
+    let pager = PageViewController()
 
     override func viewDidLoad() {
         super.viewDidLoad()
         pager.tabBar.delegate = self
     }
 
-    func tabBar(_ tabBar: SPTabBar, shouldSelect item: SPTabBarItem) -> Bool {
+    func tabBar(_ tabBar: TabBar, shouldSelect item: TabBarItem) -> Bool {
         true // 业务方可在此否决点击
     }
 
-    func tabBar(_ tabBar: SPTabBar, didSelect item: SPTabBarItem) {
+    func tabBar(_ tabBar: TabBar, didSelect item: TabBarItem) {
         // 此时已提交选择；item 是原始对象，selectedIndex 是当前索引映射。
         print(item.title ?? "", tabBar.selectedIndex as Any)
     }
@@ -551,17 +557,17 @@ final class ScreenController: UIViewController, SPTabBarDelegate {
 
 ### 自定义标签 UI
 
-`SPTabBar.ContentStyle` 将内容展示分为 `.standard` 和 `.custom`，默认值为 `.standard`。旧版显式使用 `.default` 的调用需改为 `.standard`；枚举原始值保持不变（`standard = 0`、`custom = 1`）。设置 `.custom` 后，由弱引用 `contentDelegate` 为每项提供 `SPTabBarContent`；切回 `.standard` 恢复内置图文样式，保留 Item 身份和当前选择。内容样式与 `indicatorStyle` 独立，背景、指示器和分页进度仍由标签栏维护。
+`TabBar.ContentStyle` 将内容展示分为 `.standard` 和 `.custom`，默认值为 `.standard`。旧版显式使用 `.default` 的调用需改为 `.standard`；枚举原始值保持不变（`standard = 0`、`custom = 1`）。设置 `.custom` 后，由弱引用 `contentDelegate` 为每项提供 `TabBarContent`；切回 `.standard` 恢复内置图文样式，保留 Item 身份和当前选择。内容样式与 `indicatorStyle` 独立，背景、指示器和分页进度仍由标签栏维护。
 
 每项内容以 `UIContentConfiguration` 描述 UI，默认由内容视图的 Auto Layout 自动测量。可以返回系统的 `UIListContentConfiguration`，也可以自行实现配置及 `UIView & UIContentView`，在视图中任意组合编号、图片、标题、副标题或角标。框架继续使用标准 `UICollectionViewCell` 和 `CellRegistration`，业务方无需注册 Cell 或继承 Cell。
 
 ```swift
 @MainActor
-final class TabContentProvider: SPTabBarContentDelegate {
+final class TabContentProvider: TabBarContentDelegate {
     func content(
-        for item: SPTabBarContentItem,
-        context: SPTabBarContentContext
-    ) -> SPTabBarContent? {
+        for item: TabBarContentItem,
+        context: TabBarContentContext
+    ) -> TabBarContent? {
         let font = UIFont.preferredFont(
             forTextStyle: .headline,
             compatibleWith: context.state.traitCollection
@@ -575,7 +581,7 @@ final class TabContentProvider: SPTabBarContentDelegate {
             top: 12, leading: 16, bottom: 12, trailing: 16
         )
         // 不需要计算文字宽高；也可以返回自己实现的 UIView & UIContentView 配置。
-        return SPTabBarContent(configuration: configuration)
+        return TabBarContent(configuration: configuration)
     }
 }
 
@@ -590,15 +596,15 @@ pager.tabBar.reloadContent()
 配置与测量遵循以下约定：
 
 - `context` 提供当前 `UICellConfigurationState`、tintColor、视觉方向、扣除左右安全区域、固定附件和水平内容留白后的可用宽度，以及当前生效 Appearance 的独立副本。尚未布局时宽度可能为 0。业务决定如何使用 Item 和 Appearance；框架不会把默认样式强加给自定义内容。
-- `SPTabBarContent(configuration:)` 默认自动测量，`size == nil`。框架用独立的内容视图调用 `systemLayoutSizeFitting`：先以压缩目标求首选宽度，再由普通 Auto Layout 测量宿主以水平优先级 999 尝试视口内的首选宽度（未知视口或 `.content`／`.fixed` 时使用内容首选宽度）；业务 required 最小宽度可以影响首选宽度，但不会改变 `.equal` 的最终项宽。然后由布局应用 `minimumItemWidth` 和 `layoutConfiguration.itemSizing` 分配宽度，以水平 `.required`、垂直 `.fittingSizeLevel` 定宽求高度；限制内容宽度的策略（`.equal`、`.fixed`、设上限的 `.content`）的水平测量优先级为 999，以避免与业务 required 最小宽度冲突，Cell 仍严格使用分配宽度。内容策略下，建议高度取各项所需高度的最大值，再由容器应用最低栏高；固定策略裁切，`.hidden` 隐藏标签栏。所有 Cell 使用扣除外围上下留白后的实际栏高。
+- `TabBarContent(configuration:)` 默认自动测量，`size == nil`。框架用独立的内容视图调用 `systemLayoutSizeFitting`：先以压缩目标求首选宽度，再由普通 Auto Layout 测量宿主以水平优先级 999 尝试视口内的首选宽度（未知视口或 `.content`／`.fixed` 时使用内容首选宽度）；业务 required 最小宽度可以影响首选宽度，但不会改变 `.equal` 的最终项宽。然后由布局应用 `minimumItemWidth` 和 `layoutConfiguration.itemSizing` 分配宽度，以水平 `.required`、垂直 `.fittingSizeLevel` 定宽求高度；限制内容宽度的策略（`.equal`、`.fixed`、设上限的 `.content`）的水平测量优先级为 999，以避免与业务 required 最小宽度冲突，Cell 仍严格使用分配宽度。内容策略下，建议高度取各项所需高度的最大值，再由容器应用最低栏高；固定策略裁切，`.hidden` 隐藏标签栏。所有 Cell 使用扣除外围上下留白后的实际栏高。
 - 自定义视图需要完整的内部 Auto Layout 约束或能参与求解的 `intrinsicContentSize`。例如多行 UILabel 应连接内容视图四边，框架不额外添加业务内边距。`targetSize` 本身不是最大尺寸；普通 UIView 只重写 `sizeThatFits` 也不代表它一定参与 Auto Layout 测量。手动布局视图可继续提供显式尺寸，或自行实现 `systemLayoutSizeFitting`。
-- 仍可使用 `SPTabBarContent(configuration: configuration, size: CGSize(width: 160, height: 76))` 跳过自动测量；它是理想尺寸覆盖，最终宽度由 `layoutConfiguration.itemSizing` 决定，可扩展，也可在 `.equal` 下小于理想宽度。`size` 现在为 `CGSize?`，旧的显式尺寸初始化调用保持可用，读取属性的代码需要处理 nil；赋值 nil 可恢复自动测量。显式尺寸和自动测量结果必须为有限正数且不超过 1,000,000 pt，否则该项回退到默认内容；理想尺寸不再混入 Cell 最小宽度，高度不额外设下限（自动测量尺寸向上取整到 pt）。显式尺寸不限制到视口；自动测量可能压缩可换行内容。
-- `SPPageLayout.tabBarSizing` 默认 `.content(minimum: 44)`。内容高度 28 pt 时，下限 32 / 60 / 44 分别得到实际高度 32 / 60 / 44；内容需要 80 pt 时，这三个下限均得到 80。`.fixed(32)` 始终使用 32，`.hidden` 隐藏。内置图文与回退项另遵守 `defaultContentLayout.minimumHeight`；宽度统一由 `layoutConfiguration` 控制。
-- `SPTabBar.layoutConfiguration.minimumItemWidth` 默认 44 pt，同时作用于默认、自定义及回退项。0 表示不额外设下限，负数归零，非有限值恢复为 44，超过 1,000,000 pt 截到该上限。它是 Cell 最小布局宽度，不改变业务返回的理想尺寸，也不扩大 Cell 外的命中区域。较小的宽度或栏高属于业务主动选择的紧凑交互，不能据此认为仍有 44 × 44 pt 点击区域。
+- 仍可使用 `TabBarContent(configuration: configuration, size: CGSize(width: 160, height: 76))` 跳过自动测量；它是理想尺寸覆盖，最终宽度由 `layoutConfiguration.itemSizing` 决定，可扩展，也可在 `.equal` 下小于理想宽度。`size` 现在为 `CGSize?`，旧的显式尺寸初始化调用保持可用，读取属性的代码需要处理 nil；赋值 nil 可恢复自动测量。显式尺寸和自动测量结果必须为有限正数且不超过 1,000,000 pt，否则该项回退到默认内容；理想尺寸不再混入 Cell 最小宽度，高度不额外设下限（自动测量尺寸向上取整到 pt）。显式尺寸不限制到视口；自动测量可能压缩可换行内容。
+- `PageLayout.tabBarSizing` 默认 `.content(minimum: 44)`。内容高度 28 pt 时，下限 32 / 60 / 44 分别得到实际高度 32 / 60 / 44；内容需要 80 pt 时，这三个下限均得到 80。`.fixed(32)` 始终使用 32，`.hidden` 隐藏。内置图文与回退项另遵守 `defaultContentLayout.minimumHeight`；宽度统一由 `layoutConfiguration` 控制。
+- `TabBar.layoutConfiguration.minimumItemWidth` 默认 44 pt，同时作用于默认、自定义及回退项。0 表示不额外设下限，负数归零，非有限值恢复为 44，超过 1,000,000 pt 截到该上限。它是 Cell 最小布局宽度，不改变业务返回的理想尺寸，也不扩大 Cell 外的命中区域。较小的宽度或栏高属于业务主动选择的紧凑交互，不能据此认为仍有 44 × 44 pt 点击区域。
 - `.balanced` 的宽度分配连续：320 pt 视口中，理想宽度 `[160, 44]` 得到 `[160, 160]`，变成 `[161, 44]` 后得到 `[161, 159]`，不会再跳到 `[218.5, 101.5]`。这是对原“固有宽度加平均剩余空间”策略的行为调整。减少最小宽度不会关闭剩余空间分配，两个短标签仍可能等宽填满整栏。
 - 内容根视图须适应实际分配宽度，包括 `.equal` 下的压缩。`.balanced` 和未设上限的 `.content` 允许内部 required 最小宽度撑开单项并横向滚动；`.equal` 不会因此增宽，业务需自行降级内容或约束。根视图的 required 固定宽度、自身矛盾的 required 约束不受支持。有限正数检查不负责诊断业务约束冲突。自动内容在实际分配宽度下重新测高，业务自定义内边距由内容视图负责。
 - 未设置代理、代理释放后下一次标签栏布局、返回 nil 或尺寸无效时，对应项回退到默认内容。允许同一栏混用默认项和自定义项。
-- **P4B 接口迁移：** 内容代理改为 `content(for:context:)`，不再接收可变 `SPTabBar` 或 `SPTabBarItem`。`SPTabBarContentItem` 是单项只读快照，`identifier` 对应原 Item 的对象身份但不持有它；原对象释放后不能将该身份当作持久业务标识。逻辑索引、总项数、布局配置和默认内容布局通过 `context.index`、`itemCount`、`layoutConfiguration`、`defaultContentLayout` 读取。外观 getter 返回独立副本。旧协议方法需要迁移，没有兼容别名。
+- **P4B 接口迁移：** 内容代理改为 `content(for:context:)`，不再接收可变 `TabBar` 或 `TabBarItem`。`TabBarContentItem` 是单项只读快照，`identifier` 对应原 Item 的对象身份但不持有它；原对象释放后不能将该身份当作持久业务标识。逻辑索引、总项数、布局配置和默认内容布局通过 `context.index`、`itemCount`、`layoutConfiguration`、`defaultContentLayout` 读取。外观 getter 返回独立副本。旧协议方法需要迁移，没有兼容别名。
 - 配置应只依赖单项快照、显式上下文和当前外部数据。不要捕获标签栏读取其他项或用回调次数驱动业务。外部数据及跨项依赖变化统一调用 `reloadContent()`，框架不要求业务版本号或依赖列表。配置应独立描述完整内容；不要返回随后原地修改、却不通知框架的共享配置。
 - 框架按 Item 身份复用配置与自动测量结果。单项属性变化只失效该项；选择变化在整栏外观不变时复用其他项。外观、布局、tint、traits、模式和显式重载等环境变化会刷新相应缓存；选中项外观变化（包括移除外观）影响整栏。Item 的 `tag` 变化现在也自动通知宿主。重排后使用新索引请求受影响项，删除项淘汰缓存，代理变化重新解析，nil／非法尺寸的回退结果也会缓存。
 - 逐项缓存最多保留最近两个输入组合，另保留既有已应用与候选测量快照；不会无限积累宽度或缓存测量视图。自动内容只有配置输入和最终分配宽度都未变时才复用高度；邻项改变宽度分配时仍重新测高。候选宽度探测可以触发配置请求，但不能改变当前显示。
@@ -607,7 +613,7 @@ pager.tabBar.reloadContent()
 - `sizeThatFits(_:)` 只测量建议宽度对应的高度，不提交配置、不改变当前 Cell 布局、偏移或指示器。实际布局时才采用实际视口的配置与尺寸。显示快照与最近一次候选测量分开缓存，重复询问相同宽度不会反复调用代理或构造测量视图；候选宽度变化仍可能触发代理，所以回调不能假定标签栏已经改变 frame。
 - 测量视图处于隐藏、无交互和无障碍入口的独立宿主中，继承标签栏 traits、tint 和视觉方向，完成测量后移除；不会借用正在显示的 Cell。`makeContentView()` 和配置更新可能用于测量，不能依赖可见性或触发业务副作用。配置需独立描述完整内容。业务异步数据变化后调用 `reloadContent()`；仅在某个显示视图上调用 `invalidateIntrinsicContentSize()` 不会自动清除标签栏缓存。
 - 自定义配置的 `updated(for:)` 接收 `UICellConfigurationState`，其中包含视觉选中预览、禁用和真实按压高亮。点击立即预览目标项，分页过半预览目标项，回退或取消时恢复；提供方法的 `context.state.isSelected` 仍表示已提交的逻辑选择，状态外观应在 `updated(for:)` 中处理。高亮变化仅更新内容配置，不重新询问尺寸。提供方法的 `context.state` 高亮为 false；框架只保证 traits、选中、禁用和运行时按压高亮，不承诺同步 Cell 的焦点、编辑或多选状态。`UIContentView.configuration` 应覆盖旧状态并复用子视图。默认、自定义及回退模式共用同一个框架内容容器和激活按钮；切换模式不会重建整个 Cell 内容容器。兼容的业务配置通过 `configuration` 原位更新；业务配置不兼容时仅替换内部自定义视图。iOS 16+ 使用 `supports(_:)` 判断业务配置兼容性，iOS 15 按配置类型判断。离开自定义模式会释放业务视图，恢复时按当前配置重新创建，不隐藏缓存旧内容。
-- **P4C 连续呈现（显式开启）：** 设置 `SPTabBarContent.tracksSelectionProgress = true` 后，可见内容的 `updated(for:)` 通过 `UICellConfigurationState.spSelectionProgress` 接收 0...1 的连续选择程度；默认 false，旧配置保持离散更新。进度与指示器、内容偏移使用同一动画时钟，不重新请求代理或测量尺寸，相同进度不重复更新。`isSelected` 仍保留点击预览／分页过半切换语义，无障碍选中仍以逻辑提交为准。
+- **P4C 连续呈现（显式开启）：** 设置 `TabBarContent.tracksSelectionProgress = true` 后，可见内容的 `updated(for:)` 通过 `UICellConfigurationState.selectionProgress` 接收 0...1 的连续选择程度；默认 false，旧配置保持离散更新。进度与指示器、内容偏移使用同一动画时钟，不重新请求代理或测量尺寸，相同进度不重复更新。`isSelected` 仍保留点击预览／分页过半切换语义，无障碍选中仍以逻辑提交为准。
 - 连续进度只驱动呈现，不应修改固有尺寸或约束。测量上下文中的进度按已提交选择返回 0 或 1；不要按它改变测量结果。跨多个标签直接插值起终项；连续改选从各项当前程度接续，短时间内可能有多个部分选中项。分页取消时随反向进度恢复，提交／无动画选择收敛到目标；重排清除旧索引的进度。尺寸或内容几何改变沿用现有规则：程序动画收敛，分页重算端点并保留逻辑进度。
 - 开启连续内容后，即使 `.none` 指示器和无滚动距离，也能执行内容选择动画。减少动态效果时程序选择直接完成；交互分页仍按实际手势进度呈现。业务如增加缩放等运动效果，应自行遵守减少动态效果设置，不额外叠加 UIView 动画或创建计时器。Demo 的自定义卡片展示连续描边宽度与编号背景透明度；默认图文、标题字体及颜色仍使用既有离散外观。
 
@@ -617,7 +623,7 @@ pager.tabBar.reloadContent()
 func updated(for state: UIConfigurationState) -> Self {
     guard let state = state as? UICellConfigurationState else { return self }
     var result = self
-    result.selectionProgress = state.spSelectionProgress
+    result.selectionProgress = state.selectionProgress
     result.isHighlighted = state.isHighlighted
     return result
 }
@@ -626,7 +632,7 @@ func updated(for state: UIConfigurationState) -> Self {
 ```
 
 - 每个标签保留一个由框架管理的整项点击和无障碍入口。自定义视图内部控件不参与命中测试或独立无障碍导航；如需标签内的独立按钮，当前接口不提供该交互模型。点击否决、禁用、程序化选择和分页手势的回调语义均沿用原规则。
-- `SPTabBarContent.accessibilityLabel`、`accessibilityHint`、`accessibilityValue` 可覆盖描述；nil 沿用 Item 标题／描述与角标值。选中和禁用 traits 由框架维护，避免重复暴露内部标签。
+- `TabBarContent.accessibilityLabel`、`accessibilityHint`、`accessibilityValue` 可覆盖描述；nil 沿用 Item 标题／描述与角标值。选中和禁用 traits 由框架维护，避免重复暴露内部标签。
 
 完整自定义视图示例见 [CustomTabContent.swift](Examples/StickyPagerDemo/StickyPagerDemo/CustomTabContent.swift)：编号、标题、副标题组成卡片，演示按压、选中、禁用、Dynamic Type 与 RTL。Demo 首页“标签外观”→“配置”→“自定义卡片”，或分页 Demo“页面”→“切换自定义标签”即可查看；`--open-demo --custom-tabs` 可直接启动。Demo 的卡片内部使用 Auto Layout 和 UILabel 固有尺寸，不再手算文字宽高。“页面”→“切换多行副标题”使用包含换行的两段文字，确保宽屏也能演示多行测量、栏高增长与恢复；“刷新自定义内容”演示同尺寸更新后保持手动滚动位置。“切换紧凑标签”使用仅含 UILabel 的 `UIContentView`，通过字体固有尺寸和内边距约束自动测量；“标签栏高度”菜单可选择最小 32／60／44、固定 32／60 或隐藏，演示紧凑内容低于 44 和隐藏后恢复。其中最小栏高随大字号内容增高。Demo 的固定栏高不足以容纳卡片时，自动收起编号和副标题，显示带选中边框的单行紧凑卡片；标题字号按扣除 `layoutConfiguration.contentInsets.top/bottom` 后的 Item 可用高度适配；在固定栏高下切换无留白、对称或非对称留白也会重新适配。切回最小栏高后恢复完整卡片，并将外围留白计入栏高。其他业务自定义内容仍遵守框架的裁切契约。“页面”→“标签宽度”提供紧凑编号内容、24／44／120 最小项宽，以及首项内部 required 最小宽度为 `max(480, availableWidth + 80)` pt 的示例；后者在 `.balanced` 和未设置宽度上限的 `.content` 下可超出视口并横向滚动，不适用于要求内容可压缩的 `.equal`。最小项宽是下限，显式 `.balanced` 策略下内容较少时余量仍会均分。
 
@@ -641,7 +647,7 @@ pager.tabBar.layoutConfiguration.itemSpacing = 8 // 相邻 Item 间距；默认 
 // pager.layout.tabBarSizing = .hidden // 恢复为 .content(minimum: 44) 即恢复默认下限
 ```
 
-独立标签栏应在布局中使用 `sizeThatFits(view.bounds.size)` 取得当前宽度对应的内容高度，并由宿主设置最终高度。独立使用不读取 `SPPageLayout`；需要最小 44 pt 时，宿主使用 `max(44, measuredHeight)`。
+独立标签栏应在布局中使用 `sizeThatFits(view.bounds.size)` 取得当前宽度对应的内容高度，并由宿主设置最终高度。独立使用不读取 `PageLayout`；需要最小 44 pt 时，宿主使用 `max(44, measuredHeight)`。
 
 ### 滚动坐标与布局
 
@@ -652,7 +658,7 @@ pager.tabBar.layoutConfiguration.itemSpacing = 8 // 相邻 Item 间距；默认 
 - 向上先消耗 Header 距离，再滚动内容；向下先回到内容顶部，再展开 Header。
 - 采用 `.container` 时，顶部越界让容器整体向下平移。选择 `.page` 时，负位移由列表原生回弹呈现。
 
-所有内容页的根视图顶部始终与当前 `SPTabBar` 顶部对齐，底边固定在容器底边；标签栏显示在页面上方，并优先接收重叠区域内的触摸。令当前 Header 折叠量为 `c`、标签栏实际高度为 `T`，分页视口从 `S + minimumHeaderHeight` 开始，根视图在其中下移 `C - c`，因此根视图顶部为 `headerHeight - c`。这是真实 frame 布局，不使用 transform 或单独移动滚动内容模拟。
+所有内容页的根视图顶部始终与当前 `TabBar` 顶部对齐，底边固定在容器底边；标签栏显示在页面上方，并优先接收重叠区域内的触摸。令当前 Header 折叠量为 `c`、标签栏实际高度为 `T`，分页视口从 `S + minimumHeaderHeight` 开始，根视图在其中下移 `C - c`，因此根视图顶部为 `headerHeight - c`。这是真实 frame 布局，不使用 transform 或单独移动滚动内容模拟。
 
 框架为子控制器的 `additionalSafeAreaInsets.top` 叠加 `T`，让使用 Safe Area 的固定控件以及 UIKit 自动调整的滚动内容避让标签栏。主要滚动视图的框架顶部 inset 仍包含折叠量 `c`；若滚动视图与标签栏存在重叠且自动 inset 没有完全避让（例如 `.never`），绑定只补足剩余遮挡高度。位于固定 Label 下方、与标签栏无重叠的滚动视图不额外添加 `T`。更新页面尺寸和 inset 时保留归一化位移 `q`，正文在 Header 折叠期间保持在标签栏下方，完全折叠后再滚动正文。短内容补齐量同时扣除自动及手动避让，保证 UIKit 的实际可滚动范围足以折叠 Header，不修改业务 contentSize。
 
@@ -689,7 +695,7 @@ Header 内部由禁用用户滚动的 `UIScrollView` 承载，其 `contentOffset
 
 `verticalScrollIndicatorInsets` 按方向记录业务基准。修改 bottom／left／right 不会重复计入其他方向的框架贡献，同方向读改写的限制与 `contentInset` 相同。解绑恢复最新业务边距。绑定保留业务的自动调整开关和横向指示器 inset。隐藏的纵向指示器在恢复显示时重新计算边距。
 
-`SPPageViewController.scrollIndicatorVisibilityPolicy` 默认 `.hideDuringPaging`，在分页期间临时隐藏业务列表的两个方向指示器，结束后恢复业务配置。显式设置 `.preserve` 时，绑定、布局、分页和解绑均不改写业务列表的 `showsVerticalScrollIndicator`、`showsHorizontalScrollIndicator`。短列表、空列表与长列表遵循相同规则，框架不再根据正文滚动范围自动隐藏指示器；实际绘制由 UIKit 决定。
+`PageViewController.scrollIndicatorVisibilityPolicy` 默认 `.hideDuringPaging`，在分页期间临时隐藏业务列表的两个方向指示器，结束后恢复业务配置。显式设置 `.preserve` 时，绑定、布局、分页和解绑均不改写业务列表的 `showsVerticalScrollIndicator`、`showsHorizontalScrollIndicator`。短列表、空列表与长列表遵循相同规则，框架不再根据正文滚动范围自动隐藏指示器；实际绘制由 UIKit 决定。
 
 默认在分页期间临时隐藏；业务可以显式切换策略：
 
@@ -748,7 +754,7 @@ Demo 的 Header 进度由独立状态保存，不通过无障碍诊断 getter �
 
 复杂页面应显式指定一个主要纵向滚动视图，或明确选择不绑定。框架不同时协调同页多个独立纵向列表，保留业务 `UIScrollViewDelegate` 和原有手势 delegate。
 
-| `SPScrollViewBinding` | 行为 |
+| `ScrollViewBinding` | 行为 |
 | --- | --- |
 | `.automatic` | 默认值，沿用上述自动发现规则。 |
 | `.unbound` | 不发现、不绑定业务列表；重新发现、切页和布局均不自动开启绑定。 |
@@ -758,10 +764,10 @@ Demo 的 Header 进度由独立状态保存，不通过无障碍诊断 getter �
 
 ```swift
 func pageViewController(
-    _ pageViewController: SPPageViewController,
+    _ pageViewController: PageViewController,
     scrollViewBindingFor viewController: UIViewController,
     at index: Int
-) -> SPScrollViewBinding {
+) -> ScrollViewBinding {
     // 此页面只使用容器布局和分页，内部列表完全独立滚动。
     .unbound
 }
@@ -777,7 +783,7 @@ func pageViewController(
 
 ### 双层分页共用外层 Header
 
-在外层数据源的 `pageViewController(_:viewControllerAt:)` 直接返回另一个 `SPPageViewController`。外层设置 Header，内层配置自己的标签和页面，让 `headerView`、`headerViewController` 保持为 `nil`。外层对这一页使用默认的 `.automatic`。复杂内页需要显式选择主要列表时，在**内层**设置绑定；外层会忽略跨层的显式列表请求。两层分别配置数据源，各自维护选中索引。
+在外层数据源的 `pageViewController(_:viewControllerAt:)` 直接返回另一个 `PageViewController`。外层设置 Header，内层配置自己的标签和页面，让 `headerView`、`headerViewController` 保持为 `nil`。外层对这一页使用默认的 `.automatic`。复杂内页需要显式选择主要列表时，在**内层**设置绑定；外层会忽略跨层的显式列表请求。两层分别配置数据源，各自维护选中索引。
 
 - 向上拖动内页列表时，先折叠外层 Header，超过折叠范围的位移继续滚动正文。向下拖动时先返回正文顶部，再展开 Header。两排标签依次停在 Header 下方。
 - 切换内层标签保留外层折叠进度，每个内页按稳定标识保存正文位置。短列表和空列表同样可以把 Header 推到吸顶位置。整个内层容器因缓存上限被重建时，仍按两层页面标识恢复选中内页和阅读位置。
@@ -791,7 +797,7 @@ Demo 首页的「双层分页演示」提供长、短、空列表和相邻外页
 
 ### 顶部下拉回弹
 
-`SPPageViewController.topBounceBehavior` 控制顶部越界由谁呈现，默认值为 `.automatic`。`.container` 让 Header、标签栏和页面一起向下平移，Header 高度不变；顶部露出容器背景，导航栏及系统 Tab Bar 不随之移动。正常布局、折叠进度和页面历史不保存临时回弹距离。
+`PageViewController.topBounceBehavior` 控制顶部越界由谁呈现，默认值为 `.automatic`。`.container` 让 Header、标签栏和页面一起向下平移，Header 高度不变；顶部露出容器背景，导航栏及系统 Tab Bar 不随之移动。正常布局、折叠进度和页面历史不保存临时回弹距离。
 
 ```swift
 // 某页运行时改用列表回弹；页面标识必须属于当前有效快照。
@@ -815,9 +821,9 @@ DataSource 可按页面覆盖默认策略；默认实现返回 nil：
 
 ```swift
 func pageViewController(
-    _ pageViewController: SPPageViewController,
+    _ pageViewController: PageViewController,
     topBounceBehaviorForPageAt index: Int
-) -> SPTopBounceBehavior? {
+) -> TopBounceBehavior? {
     pageIDs[index] == "comments" ? .page : nil
 }
 ```
@@ -874,17 +880,17 @@ SP_SCOPE=demo Scripts/validate.sh test -only-testing:StickyPagerDemoTests
 SP_SCOPE=demo SP_CONFIGURATION=Release Scripts/validate.sh test ENABLE_TESTABILITY=YES -only-testing:StickyPagerDemoTests
 ```
 
-UIKit 库测试需要真实 `UIApplication` 生命周期。直接在 Xcode 中对裸 Package 执行 Test，或直接运行 SwiftPM 生成的无宿主 `xctest`，不作为本仓库的 UIKit 验收入口：这种进程没有 application，系统 observation 的提交后清理与场景安全区域不能代表 App。新增环境回归会明确拒绝无宿主运行；导航栏安全区域夹具连接宿主的 `UIWindowScene`；窗口夹具在测试方法的挂载步骤显示（异步 `setUp` 只创建），显示后提交布局并推进运行循环，关闭时在窗口仍可见的阶段移除根控制器、完成消失回调，再隐藏窗口。固定宽度算法用例也连接真实 scene，但由 `SPTestWindow` 固定窗口尺寸并将屏幕安全区域设为零，仅通过 `additionalSafeAreaInsets` 注入测试条件；系统导航安全区域使用未覆盖安全区域的原生 UIWindow。库依赖 UIKit，不能以 macOS 为目标执行 `swift test`。
+UIKit 库测试需要真实 `UIApplication` 生命周期。直接在 Xcode 中对裸 Package 执行 Test，或直接运行 SwiftPM 生成的无宿主 `xctest`，不作为本仓库的 UIKit 验收入口：这种进程没有 application，系统 observation 的提交后清理与场景安全区域不能代表 App。新增环境回归会明确拒绝无宿主运行；导航栏安全区域夹具连接宿主的 `UIWindowScene`；窗口夹具在测试方法的挂载步骤显示（异步 `setUp` 只创建），显示后提交布局并推进运行循环，关闭时在窗口仍可见的阶段移除根控制器、完成消失回调，再隐藏窗口。固定宽度算法用例也连接真实 scene，但由 `TestWindow` 固定窗口尺寸并将屏幕安全区域设为零，仅通过 `additionalSafeAreaInsets` 注入测试条件；系统导航安全区域使用未覆盖安全区域的原生 UIWindow。库依赖 UIKit，不能以 macOS 为目标执行 `swift test`。
 
 `SP_SCOPE=library Scripts/validate.sh build-for-testing` 也会准备宿主和测试包，保存 `Build.xcresult`、`Hosted.xctestrun` 及独立的 `host-build.log`；完整 `test` 另保存 `Result.xcresult`。冻结的宿主／测试包位于忽略的 `Validation/Products/LibraryHosted/<运行名>/`，运行名应唯一。`-only-testing:` 和 `-skip-testing:` 参数继续生效；Release 库测试仍需 `ENABLE_TESTABILITY=YES`。
 
-`SPTabBarPerformanceTests` 提供默认图文／通用自定义内容与标准／组合效果四组呈现基准。每轮使用 6 个可见项、360×64 pt、LTR 和默认 traits，执行 12 次程序选择，每次手动推进 30 个进度点并同步布局；记录 5 轮，另丢弃首轮预热。窗口和配置初始化、每轮复位不计入测量，选中提交、同步布局及 autoreleasepool 释放计入批次。测量前检查布局后仍存在动画中间态，避免误测静止路径。
+`TabBarPerformanceTests` 提供默认图文／通用自定义内容与标准／组合效果四组呈现基准。每轮使用 6 个可见项、360×64 pt、LTR 和默认 traits，执行 12 次程序选择，每次手动推进 30 个进度点并同步布局；记录 5 轮，另丢弃首轮预热。窗口和配置初始化、每轮复位不计入测量，选中提交、同步布局及 autoreleasepool 释放计入批次。测量前检查布局后仍存在动画中间态，避免误测静止路径。
 
 ```sh
 # 先按上文设置实际 SP_DEVELOPER_DIR、SP_SIMULATOR_ID；每次使用新的运行名。
 export SP_RUN_NAME="<新的性能运行名>"
 SP_SCOPE=library SP_CONFIGURATION=Release Scripts/validate.sh test ENABLE_TESTABILITY=YES \
-  -only-testing:StickyPagerKitTests/SPTabBarPerformanceTests
+  -only-testing:StickyPagerKitTests/TabBarPerformanceTests
 DEVELOPER_DIR="$SP_DEVELOPER_DIR" xcrun xcresulttool export metrics \
   --path "Validation/Results/$SP_RUN_NAME/Result.xcresult" \
   --output-path "Validation/Results/$SP_RUN_NAME/metrics"
@@ -892,7 +898,7 @@ DEVELOPER_DIR="$SP_DEVELOPER_DIR" xcrun xcresulttool export metrics \
 
 基准使用 `XCTClockMetric` 和 `XCTMemoryMetric`，保存整批墙钟耗时、宿主物理内存峰值及内存变化；内存指标不是分配次数或单个标签栏独占内存。当前只建立样本记录，不预设历史回归阈值，不将通过状态视为性能预算达标。比较时需保持设备、工具链、配置和工作量一致，保留全部样本及波动；自定义夹具只代表本测试配置，标准／组合效果的差值也不代表架构优化前后差值。手动进度不经过真实显示节拍，不能据此推导 FPS、GPU 成本、卡顿率或真机表现。指标定义参考 Apple 的[性能测试说明](https://developer.apple.com/documentation/xcode/writing-and-running-performance-tests)和[内存回归测量说明](https://developer.apple.com/documentation/xcode/preventing-memory-use-regressions)。
 
-`SPTabBarColorPerformanceTests` 在默认图文夹具上提供 P5A 颜色单因素基准，每个路径各有 `First`／`Second` 两项，默认依次关闭／开启连续颜色；其余参数一致。6 个可见项、360×64 pt、LTR、浅色和固定红蓝端点，记录 10 轮并丢弃首轮预热。不同路径的工作量不同，不将批次直接相减分解总成本。
+`TabBarColorPerformanceTests` 在默认图文夹具上提供 P5A 颜色单因素基准，每个路径各有 `First`／`Second` 两项，默认依次关闭／开启连续颜色；其余参数一致。6 个可见项、360×64 pt、LTR、浅色和固定红蓝端点，记录 10 轮并丢弃首轮预热。不同路径的工作量不同，不将批次直接相减分解总成本。
 
 | 路径 | 计时范围 |
 | --- | --- |
@@ -902,14 +908,14 @@ DEVELOPER_DIR="$SP_DEVELOPER_DIR" xcrun xcresulttool export metrics \
 | `Combined` | 与完整路径相同，固定开启淡化、拉伸、缩放和弹簧，仅对照颜色开关 |
 | `Flushed` | 与逐帧路径相同，逐点再对六个按钮执行 `layoutIfNeeded`，检查实际标题终态颜色 |
 
-所有路径计入测量区间内的 autoreleasepool 释放；按钮同步布局仍不等于完整显示事务或 GPU 呈现。测量期间不启用工作量计数器。`SPTabBarColorDiagnosticsTests` 另通过内部、按需附加的诊断对象记录基础按钮配置、颜色配置赋值、颜色求值、标题 transformer 创建及框架内容视图布局次数；它们不等于 UIKit 内部布局或堆分配次数。未附加时不创建诊断对象，不影响公开 API。
+所有路径计入测量区间内的 autoreleasepool 释放；按钮同步布局仍不等于完整显示事务或 GPU 呈现。测量期间不启用工作量计数器。`TabBarColorDiagnosticsTests` 另通过内部、按需附加的诊断对象记录基础按钮配置、颜色配置赋值、颜色求值、标题 transformer 创建及框架内容视图布局次数；它们不等于 UIKit 内部布局或堆分配次数。未附加时不创建诊断对象，不影响公开 API。
 
 P5B 在同一默认内容快照内复用已应用的颜色与标题 transformer：无标题或空标题不创建连续颜色 transformer，原色图片不参与连续着色；解析后的颜色结果未变化时不重复赋值按钮配置。标题和图标分别比较；每次必要写入从基础配置生成颜色覆盖，复用未变化通道的 transformer／颜色及原始字体、图片等属性，不缓存上一帧完整按钮配置。标题／模板图标判定和端点相等性在快照建立时计算，四通道插值直接求值，不逐帧创建临时分量数组。快照重新配置时清空复用状态，traits、外观、内容和模式变化仍走既有刷新路径；不量化进度、不扩大公开 API。等色端点仅在支持颜色空间转换时复用，无法转换的颜色继续保留离散配置。
 
 ```sh
 export SP_RUN_NAME="<新的颜色性能运行名>"
 SP_SCOPE=library SP_CONFIGURATION=Release Scripts/validate.sh test ENABLE_TESTABILITY=YES \
-  -only-testing:StickyPagerKitTests/SPTabBarColorPerformanceTests
+  -only-testing:StickyPagerKitTests/TabBarColorPerformanceTests
 DEVELOPER_DIR="$SP_DEVELOPER_DIR" python3 Scripts/summarize_validation.py "Validation/Results/$SP_RUN_NAME"
 DEVELOPER_DIR="$SP_DEVELOPER_DIR" xcrun xcresulttool export metrics \
   --path "Validation/Results/$SP_RUN_NAME/Result.xcresult" \
@@ -940,11 +946,11 @@ python3 Scripts/color_repeatability.py summarize "Validation/Results/<P5C1 实�
 
 协议和每批记录包含源码、冻结产物、工具链、模拟器身份、执行命令、原始 CSV、终态摘要及指纹；每批前后核验产物和源码，结果必须为预期四项通过、无跳过、无预期失败、无运行时警告或已识别诊断。所有墙钟样本原样保留。协议、摘要或 CSV 被修改、缺批、设备不一致或测试失败时拒绝判定，不覆盖已有实验、不自动重试或补样本。运行途中不要修改源码或构建输入；需要修复工具时保留原实验，使用新的构建与实验名。终态保存在 `repeatability.json`／`repeatability.md`，原始结果继续位于忽略目录，不加入 Git。后续 CPU／分配归因、真实显示节拍与真机卡顿验证属于 P5C2，不能从本协议推导。
 
-默认图文颜色的诊断入口仍保留在正式库测试中：`SPTabBarColorAttributionTests` 提供固定工作量、标题／图标通道隔离及自然动画观察，`SPTabBarColorSequenceTests` 和 `SPTabBarTintOrderingTests` 保留已提交的序列与呈现回归。诊断计数、进程 CPU、显示链回调和静态像素具有不同含义，不能互相替代或推导系统卡顿验收。
+默认图文颜色的诊断入口仍保留在正式库测试中：`TabBarColorAttributionTests` 提供固定工作量、标题／图标通道隔离及自然动画观察，`TabBarColorSequenceTests` 和 `TabBarTintOrderingTests` 保留已提交的序列与呈现回归。诊断计数、进程 CPU、显示链回调和静态像素具有不同含义，不能互相替代或推导系统卡顿验收。
 
 P5C2～P5C4 的采集脚本、离线分析器、独立 UIButton 夹具及协议已归档到 [实验目录](Validation/Experiments/P5C2-P5C4/README.md)。两个独立 UIButton 夹具不再进入默认 Package 回归，归档脚本测试按需单独执行；失败、断连、未采用候选及历史原始证据继续保留。正式脚本回归命令仍见下文。
 
-SPTabBar 的职责、行为契约、对应测试及阶段验收见 [P0～P4 契约与验收索引](Validation/SPTabBar-Contract-Acceptance.md)。历史通过只适用于记录的源码与环境，不代表当前版本完整矩阵已重新执行。
+TabBar 的职责、行为契约、对应测试及阶段验收见 [P0～P4 契约与验收索引](Validation/SPTabBar-Contract-Acceptance.md)。历史通过只适用于记录的源码与环境，不代表当前版本完整矩阵已重新执行。
 
 验证脚本分别扫描日志中的 `Observation tracking feedback loop detected!` 和 appearance transition 不平衡诊断，不兼容 content configuration 引起的整个 Cell 内容视图替换提示，以及 Auto Layout 的 `Unable to simultaneously satisfy constraints.` 冲突，保存 `runtime-diagnostics.json`；即使 XCTest 通过，出现其中任一诊断也返回非零退出码。摘要分别保留 XCTest 结果、`runtimeDiagnostics` 和 `sourceChangedSinceRun`（包含运行后新增、修改及删除的输入文件），不能以“无此诊断”代替测试通过。诊断修复的对照证据见 [验证记录](Validation/README.md)。脚本自身回归使用 `python3 -m unittest discover -s Scripts/Tests -v`。
 
@@ -1000,37 +1006,37 @@ python3 Scripts/run_external_rotation.py \
 
 ## 内部架构
 
-公开入口仍是 `SPPageViewController`，业务页面直接作为它的子控制器。内部采用具体职责组件协作，未引入 `UIPageViewController` 或第三方运行时依赖。
+公开入口仍是 `PageViewController`，业务页面直接作为它的子控制器。内部采用具体职责组件协作，未引入 `UIPageViewController` 或第三方运行时依赖。
 
 | 组件 | 负责的状态与操作 |
 | --- | --- |
-| `SPPageViewController` | 公开 API、UIKit 生命周期和代理入口、视图所有权、页面工厂与 containment 挂载／拆卸；`selectedIndex` 的唯一存储与提交入口 |
-| `SPPageSnapshot` / `SPPageStore` | 原子验证的标识／标签快照、标识到索引的映射、页面记录、LRU 候选、正文位置历史和运行时绑定选择；不调用业务数据源或 UIKit containment |
-| `SPPageSelectionCoordinator` | 类型化的快照／选择请求、同步排队与代次校验、appearance 配对、交互取消和选中提交顺序 |
-| `SPPagingProgress` | 同一份标识、索引、代次和进度数据，按既有顺序更新标签指示器并通知代理；不提交选中状态 |
-| `SPPageLayoutCoordinator` / `SPPageGeometry` | 当前配置的测量与几何计算、布局重入保护、尺寸转场保护、安全区域和绑定布局事务 |
-| `SPVerticalScrollCoordinator` | Header 折叠、绑定和重新发现、纵向手势与惯性、横向分页时的纵向交接；通过 store 保存位置历史 |
-| `SPPagingScrollView` | 原生横向滚动与起拖时的嵌套横向手势仲裁 |
-| `SPScrollBinding` / `SPPageSafeArea` | 框架贡献的 inset 和安全区域管理、业务设置保留及解绑恢复 |
+| `PageViewController` | 公开 API、UIKit 生命周期和代理入口、视图所有权、页面工厂与 containment 挂载／拆卸；`selectedIndex` 的唯一存储与提交入口 |
+| `PageSnapshot` / `PageStore` | 原子验证的标识／标签快照、标识到索引的映射、页面记录、LRU 候选、正文位置历史和运行时绑定选择；不调用业务数据源或 UIKit containment |
+| `PageSelectionCoordinator` | 类型化的快照／选择请求、同步排队与代次校验、appearance 配对、交互取消和选中提交顺序 |
+| `PagingProgress` | 同一份标识、索引、代次和进度数据，按既有顺序更新标签指示器并通知代理；不提交选中状态 |
+| `PageLayoutCoordinator` / `PageGeometry` | 当前配置的测量与几何计算、布局重入保护、尺寸转场保护、安全区域和绑定布局事务 |
+| `VerticalScrollCoordinator` | Header 折叠、绑定和重新发现、纵向手势与惯性、横向分页时的纵向交接；通过 store 保存位置历史 |
+| `PagingScrollView` | 原生横向滚动与起拖时的嵌套横向手势仲裁 |
+| `ScrollBinding` / `PageSafeArea` | 框架贡献的 inset 和安全区域管理、业务设置保留及解绑恢复 |
 
 协调器弱引用容器；异步动画和滚动观察回调也使用弱引用。页面缓存淘汰只释放实例，删除稳定标识才清除位置历史和运行时绑定选择。重入请求仍在外层操作及 appearance 配对完成后同步执行，不通过异步派发改变既有回调时机。几何只用于当前布局事务，不跨业务回调长期缓存。
 
 该分层保留了标签点击、程序化切页、交互式切页的既有区别：相邻页面可以滚动动画切换，跨多页直接定位，同目标标签重复点击延续当前选择动画；取消转场不提交候选页。后续若评估其他分页实现，应先对照这些契约验证，不能只替换滚动视图。
 
-标签栏继续以 `SPTabBar` 为公开入口，使用 Collection View 复用内容视图。内部按以下边界组织：
+标签栏继续以 `TabBar` 为公开入口，使用 Collection View 复用内容视图。内部按以下边界组织：
 
 | 组件 | 负责的状态与操作 |
 | --- | --- |
-| `SPTabBar` | 公开 API 与 override 分发、唯一的已提交 `selectedIndex`、业务代理调用、附件与视图所有权、布局协调、指示器扩展点 |
-| `SPTabBarContentEnvironment` | 单次解析的环境值、内置字体及图文尺寸规则、默认／自定义内容配置生成；接收点击闭包，不持有标签栏 |
-| `SPTabBarContentItem` / `SPTabBarContentContext` | 只读单项快照与显式环境；隔离可变 Item／标签栏，外观按读取复制 |
-| `SPTabBarContentResolver` | 有界逐项配置与测量复用、自动测量宿主、revision、候选宽度与已应用快照、有效几何比较；测量不提交 Collection View 布局，不持有容器或业务代理 |
-| `SPTabBarPresentationCoordinator` | 点击请求代次、待提交 Item、互斥的静止／程序化动画／分页进度状态、动画时钟与接管起点；输出同一帧的指示器几何、内容偏移及进度 |
-| `SPTabBarLayout` / `SPTabContentConfiguration` | 既有宽度分配、RTL 排列、可见属性查询，以及可兼容内容视图的复用、点击和无障碍呈现 |
+| `TabBar` | 公开 API 与 override 分发、唯一的已提交 `selectedIndex`、业务代理调用、附件与视图所有权、布局协调、指示器扩展点 |
+| `TabBarContentEnvironment` | 单次解析的环境值、内置字体及图文尺寸规则、默认／自定义内容配置生成；接收点击闭包，不持有标签栏 |
+| `TabBarContentItem` / `TabBarContentContext` | 只读单项快照与显式环境；隔离可变 Item／标签栏，外观按读取复制 |
+| `TabBarContentResolver` | 有界逐项配置与测量复用、自动测量宿主、revision、候选宽度与已应用快照、有效几何比较；测量不提交 Collection View 布局，不持有容器或业务代理 |
+| `TabBarPresentationCoordinator` | 点击请求代次、待提交 Item、互斥的静止／程序化动画／分页进度状态、动画时钟与接管起点；输出同一帧的指示器几何、内容偏移及进度 |
+| `TabBarLayout` / `TabContentConfiguration` | 既有宽度分配、RTL 排列、可见属性查询，以及可兼容内容视图的复用、点击和无障碍呈现 |
 
 呈现协调器不保存第二份已提交选择。点击候选可以先显示预览，逻辑选择、无障碍选中和 `didSelect` 仍遵守容器提交契约；程序化选择不发送点击事件。动画和分页共用帧计算，应用偏移期间避免滚动代理重复更新指示器；中断后的旧动画不能结束新一代动画。候选宽度测量与当前显示配置分离，内容几何不变时保留动画、分页进度和手动偏移。
 
-属性通知通过内部 `SPTabBarChange` 区分内容、装饰、无障碍、单项呈现和指示器变化，并携带 Item 身份。仅对 `.standard` 中依赖明确的装饰、无障碍和角标颜色采用轻量刷新；仍复核业务指示器端点几何。选中 Item 的 Appearance 是整栏外观，字体等变化继续完整刷新；`.custom` 的代理使用单项与环境快照，框架按身份管理有界配置与测量缓存，外部依赖变化使用 `reloadContent()`。内部 `refreshStatistics` 提供累计测量批次、内容代理调用与 Cell 配置次数，供诊断前后增量；这些计数不等于耗时或布局次数。P4B 引入逐项复用与内容代理契约调整，未增加延迟提交。
+属性通知通过内部 `TabBarChange` 区分内容、装饰、无障碍、单项呈现和指示器变化，并携带 Item 身份。仅对 `.standard` 中依赖明确的装饰、无障碍和角标颜色采用轻量刷新；仍复核业务指示器端点几何。选中 Item 的 Appearance 是整栏外观，字体等变化继续完整刷新；`.custom` 的代理使用单项与环境快照，框架按身份管理有界配置与测量缓存，外部依赖变化使用 `reloadContent()`。内部 `refreshStatistics` 提供累计测量批次、内容代理调用与 Cell 配置次数，供诊断前后增量；这些计数不等于耗时或布局次数。P4B 引入逐项复用与内容代理契约调整，未增加延迟提交。
 
 布局提交按视口与附件、内容测量与 Collection View 几何、运动状态与偏移、最终指示器与边缘渐隐的顺序执行。提交中途的同步滚动回调不提前呈现指示器或边缘遮罩；切页入口仍同步完成待处理布局，并保留 `layoutSubviews` 的 override 分发。内容与视口同时变化时沿用内容刷新策略：没有动画或对齐请求则保留并限制手动偏移；仅视口变化时继续对齐选中项。候选宽度测量不提交当前显示几何，未增加异步布局队列；P4B 的内容代理契约调整独立于布局提交阶段。
 

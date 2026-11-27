@@ -2,12 +2,12 @@
 
 本页保存原 README 的诊断说明，归档日期为 2026-11-05。命令按仓库根目录执行，已更新两个归档脚本的路径；设备状态和成功／失败结论属于原阶段，不表示当前环境已验证。工具的用途、不同输入协议及重新运行限制见 [归档说明](README.md)。本次整理未执行以下采集命令。
 
-P5C2 的 `SPTabBarColorAttributionTests` 是独立诊断用例，不替换 P5A/P5C1 基准。专用异步窗口等待真实 `viewDidAppear`／`viewDidDisappear`，避免在 MainActor 任务中嵌套 RunLoop 处理 appearance。工作量路径固定 120 批 × 360 手动进度点，分别记录墙钟和 `getrusage(RUSAGE_SELF)` 的进程用户／系统 CPU 时间；选择复位在批次计时外，CPU 包含宿主其他线程，不能解释成主线程独占成本。自然动画路径不手动推进进度或强制布局，等待显示链实际启动后分别执行 12 次标准／弹簧选择，保存回调时间戳、目标时间戳和中间标题颜色；启动样本单列，回调间隔不等于 GPU FPS 或系统 hitch 指标。
+P5C2 的 `TabBarColorAttributionTests` 是独立诊断用例，不替换 P5A/P5C1 基准。专用异步窗口等待真实 `viewDidAppear`／`viewDidDisappear`，避免在 MainActor 任务中嵌套 RunLoop 处理 appearance。工作量路径固定 120 批 × 360 手动进度点，分别记录墙钟和 `getrusage(RUSAGE_SELF)` 的进程用户／系统 CPU 时间；选择复位在批次计时外，CPU 包含宿主其他线程，不能解释成主线程独占成本。自然动画路径不手动推进进度或强制布局，等待显示链实际启动后分别执行 12 次标准／弹簧选择，保存回调时间戳、目标时间戳和中间标题颜色；启动样本单列，回调间隔不等于 GPU FPS 或系统 hitch 指标。
 
 ```sh
 export SP_RUN_NAME="<新的 P5C2 构建与聚焦运行名>"
 SP_SCOPE=library SP_CONFIGURATION=Release Scripts/validate.sh test ENABLE_TESTABILITY=YES \
-  -only-testing:StickyPagerKitTests/SPTabBarColorAttributionTests
+  -only-testing:StickyPagerKitTests/TabBarColorAttributionTests
 python3 Validation/Experiments/P5C2-P5C4/Scripts/profile_colors.py "Validation/Results/$SP_RUN_NAME" \
   "Validation/Results/<新的独立采集名>" \
   --device "$SP_SIMULATOR_ID" --developer-dir "$SP_DEVELOPER_DIR" \
@@ -24,6 +24,6 @@ P5C2 的 `testChannelIsolation` 另行隔离默认图文颜色通道：保留六
 
 P5C2 的真机 trace 可以用 `Validation/Experiments/P5C2-P5C4/Scripts/analyze_color_hitches.py <运行目录> --output <新摘要路径>` 独立重读。输入须包含成功的采集状态、源码／产物一致性、完整的 12 次检查，以及 `hitches`、`hitches-updates`、`hitches-frame-lifetimes` 和 `os-signpost` XML。分析按目标 PID 和唯一 Begin／End 区间过滤，再通过 display／swap ID 关联帧；缺表、缺帧或模式不一致会拒绝给出零 hitch 结论，输出不覆盖旧文件。摘要中的更新 duration 是工具报告的应用更新阶段，不能视为颜色函数独占 CPU。
 
-诊断开关对照仅修改冻结 xctestrun 中 Main Thread Checker 的注入项，其他注入和工作量保持不变；`SPTabBarColorAttributionTests` 在计时外记录实际加载状态、thermal state 与低电量模式。实际加载状态与请求不符时，该对照不能用于判断诊断开销。自然动画重复采样按整次启动汇总，不把一次录制中的帧行当作独立重复，也不将历史单组结果并入新实验。采样顺序及失败保留要求见各次验证记录；本阶段描述波动，不新增发布性能门槛。
+诊断开关对照仅修改冻结 xctestrun 中 Main Thread Checker 的注入项，其他注入和工作量保持不变；`TabBarColorAttributionTests` 在计时外记录实际加载状态、thermal state 与低电量模式。实际加载状态与请求不符时，该对照不能用于判断诊断开销。自然动画重复采样按整次启动汇总，不把一次录制中的帧行当作独立重复，也不将历史单组结果并入新实验。采样顺序及失败保留要求见各次验证记录；本阶段描述波动，不新增发布性能门槛。
 
 采集器打印 `Ctrl-C to stop` 或退出码 0 也可能伴随设备断连。`profile_colors.py` 在释放工作负载前检查已报告的断连；trace 分析还要求本协议正常主动停止，且完整 signpost 位于实际录制时段内。XML 后续同类型节点可能省略 schema 定义，解析时继承列定义并逐行去重，不能把整个后续节点当作重复数据跳过。断连、缺失区间或输入变化均保留为无效证据，不追加替换样本以拼出通过结果。

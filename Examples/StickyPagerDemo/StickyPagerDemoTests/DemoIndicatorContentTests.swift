@@ -64,7 +64,7 @@ final class DemoIndicatorContentTests: XCTestCase {
                     )
                     bar.window?.layoutIfNeeded()
                     XCTAssertEqual(bar.traitCollection.preferredContentSizeCategory, category)
-                    for sizing: SPTabBarLayoutConfiguration.ItemSizing in [.content, .equal, .fixed(180)] {
+                    for sizing: TabBarLayoutConfiguration.ItemSizing in [.content, .equal, .fixed(180)] {
                         bar.layoutConfiguration.itemSizing = sizing
                         bar.layoutConfiguration.minimumItemWidth = 120
                         bar.reloadContent()
@@ -96,7 +96,7 @@ final class DemoIndicatorContentTests: XCTestCase {
         }
     }
 
-    private func withBar(_ body: (SPTabBar, DemoTabContentProvider, DemoIndicatorProvider, UICollectionView) throws
+    private func withBar(_ body: (TabBar, DemoTabContentProvider, DemoIndicatorProvider, UICollectionView) throws
         -> Void) throws {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let previous = scene.windows.first(where: \.isKeyWindow)
@@ -106,9 +106,9 @@ final class DemoIndicatorContentTests: XCTestCase {
         window.rootViewController = root
         // 先完成 containment，再让 UIKit 一次性转发显示生命周期。
         root.addChild(child); root.view.addSubview(child.view); child.didMove(toParent: root)
-        let bar = SPTabBar(frame: CGRect(x: 0, y: 120, width: 390, height: 80))
+        let bar = TabBar(frame: CGRect(x: 0, y: 120, width: 390, height: 80))
         child.view.addSubview(bar)
-        bar.items = [SPTabBarItem(title: "推荐"), SPTabBarItem(title: "更多专题")]
+        bar.items = [TabBarItem(title: "推荐"), TabBarItem(title: "更多专题")]
         let contents = DemoTabContentProvider()
         let indicators = DemoIndicatorProvider()
         indicators.contentProvider = contents
@@ -139,7 +139,7 @@ final class DemoIndicatorContentTests: XCTestCase {
     }
 
     private func indicator(_ list: UICollectionView) throws -> UIView {
-        try XCTUnwrap(list.subviews.first { $0.accessibilityIdentifier == "sp.tabBar.indicator" })
+        try XCTUnwrap(list.subviews.first { $0.accessibilityIdentifier == "tabBar.indicator" })
     }
 
     private func labels(in view: UIView) -> [UILabel] {

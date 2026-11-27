@@ -65,7 +65,7 @@ final class StickyPagerDemoUITests: XCTestCase {
         app.launch()
         restoreFullScreen()
         app.buttons["demo.open"].tap()
-        XCTAssertTrue(app.buttons["sp.tab.0"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["tab.0"].waitForExistence(timeout: 5))
     }
 
     override func tearDown() async throws {
@@ -107,7 +107,7 @@ final class StickyPagerDemoUITests: XCTestCase {
     }
 
     func testPagesMenuRemainsPresentedUntilAction() throws {
-        let tabs = app.collectionViews["sp.tabBar.collection"]
+        let tabs = app.collectionViews["tabBar.collection"]
         let initialHeight = tabs.frame.height
         // 四轮分别验证默认、自定义及往返切换；任一轮失败即停止，没有失败重试。
         for index in 0 ..< 4 {
@@ -133,13 +133,13 @@ final class StickyPagerDemoUITests: XCTestCase {
             } else {
                 XCTAssertEqual(tabs.frame.height, initialHeight, accuracy: 1)
             }
-            XCTAssertTrue(app.buttons["sp.tab.0"].isSelected)
+            XCTAssertTrue(app.buttons["tab.0"].isSelected)
             expect("page=grid")
         }
     }
 
     func testPagesMenuCancelsAndReopensWithoutChangingPage() throws {
-        let tabs = app.collectionViews["sp.tabBar.collection"]
+        let tabs = app.collectionViews["tabBar.collection"]
         let initialHeight = tabs.frame.height
         let sequence = try openPagesMenu()
         // 入口在右侧，使用窗口左侧的真实触摸取消，避免隐式滚动菜单项。
@@ -159,12 +159,12 @@ final class StickyPagerDemoUITests: XCTestCase {
         app.buttons["内容留白"].tap()
         app.buttons["无留白"].tap()
         XCTAssertEqual(tabs.frame.height, initialHeight, accuracy: 1)
-        XCTAssertTrue(app.buttons["sp.tab.0"].isSelected)
+        XCTAssertTrue(app.buttons["tab.0"].isSelected)
         expect("page=grid")
     }
 
     func testPagesMenuOutsideDragCancelsWithoutInvokingAction() throws {
-        let tabs = app.collectionViews["sp.tabBar.collection"]
+        let tabs = app.collectionViews["tabBar.collection"]
         let initialHeight = tabs.frame.height
         let sequence = try openPagesMenu()
         let action = app.buttons["切换自定义标签"]
@@ -183,7 +183,7 @@ final class StickyPagerDemoUITests: XCTestCase {
         XCTAssertGreaterThan(startY - endY, window.frame.height * 0.1, "必须实际拖动，不能退化为菜单外点击")
         XCTAssertFalse(action.exists)
         XCTAssertEqual(tabs.frame.height, initialHeight, accuracy: 1)
-        XCTAssertTrue(app.buttons["sp.tab.0"].isSelected)
+        XCTAssertTrue(app.buttons["tab.0"].isSelected)
         expect("page=grid")
         // 这是取消后的独立交互，不在菜单丢失时重开补救；前面的取消断言必须先通过。
         let reopenedSequence = try openPagesMenu()
@@ -191,7 +191,7 @@ final class StickyPagerDemoUITests: XCTestCase {
         try assertMenuInput(sequence: reopenedSequence + 1)
         XCTAssertFalse(action.exists)
         XCTAssertGreaterThan(tabs.frame.height, initialHeight)
-        XCTAssertTrue(app.buttons["sp.tab.0"].isSelected)
+        XCTAssertTrue(app.buttons["tab.0"].isSelected)
         expect("page=grid")
     }
 
@@ -211,7 +211,7 @@ final class StickyPagerDemoUITests: XCTestCase {
             try XCTUnwrap(after["samples"] as? [[String: Double]]),
             try XCTUnwrap(before["samples"] as? [[String: Double]])
         )
-        XCTAssertTrue(app.buttons["sp.tab.0"].isSelected)
+        XCTAssertTrue(app.buttons["tab.0"].isSelected)
         expect("page=grid")
     }
 
@@ -242,8 +242,8 @@ final class StickyPagerDemoUITests: XCTestCase {
     }
 
     private func select(_ index: Int, file: StaticString = #filePath, line: UInt = #line) {
-        let tabs = app.collectionViews["sp.tabBar.collection"]
-        let target = app.buttons["sp.tab.\(index)"]
+        let tabs = app.collectionViews["tabBar.collection"]
+        let target = app.buttons["tab.\(index)"]
         // 标签可能尚未创建 Cell；先滚动至可见，避免依赖 XCTest 对屏幕外元素的隐式滚动。
         for _ in 0 ..< 20 {
             let tabFrame = tabs.frame
@@ -263,7 +263,7 @@ final class StickyPagerDemoUITests: XCTestCase {
                 let visibleFrame = $0.frame.intersection(viewport)
                 return !visibleFrame.isNull && visibleFrame.width > 1 && visibleFrame.height > 1
             }
-            .compactMap { Int($0.identifier.replacingOccurrences(of: "sp.tab.", with: "")) }
+            .compactMap { Int($0.identifier.replacingOccurrences(of: "tab.", with: "")) }
             guard let first = visible.min() else {
                 break
             }
@@ -287,11 +287,11 @@ final class StickyPagerDemoUITests: XCTestCase {
     }
 
     private func expectSelectedTabAlignment(_ index: Int) {
-        let tabs = app.collectionViews["sp.tabBar.collection"]
-        let selected = app.buttons["sp.tab.\(index)"]
+        let tabs = app.collectionViews["tabBar.collection"]
+        let selected = app.buttons["tab.\(index)"]
         let rtl = (status.value as? String)?.contains("direction=rtl") == true
-        let leftEdge = app.buttons["sp.tab.\(rtl ? 12 : 0)"]
-        let rightEdge = app.buttons["sp.tab.\(rtl ? 0 : 12)"]
+        let leftEdge = app.buttons["tab.\(rtl ? 12 : 0)"]
+        let rightEdge = app.buttons["tab.\(rtl ? 0 : 12)"]
         let aligned = NSPredicate { _, _ in
             let viewport = tabs.frame, frame = selected.frame
             guard selected.isSelected else {
@@ -467,7 +467,7 @@ final class StickyPagerDemoUITests: XCTestCase {
 
     private func recordWindow(_ phase: String) {
         print(
-            "WINDOW GEOMETRY \(phase): window=\(app.windows.firstMatch.frame), list=\(app.tables["demo.list"].frame), tabs=\(app.collectionViews["sp.tabBar.collection"].frame), state=\(status.value ?? "")"
+            "WINDOW GEOMETRY \(phase): window=\(app.windows.firstMatch.frame), list=\(app.tables["demo.list"].frame), tabs=\(app.collectionViews["tabBar.collection"].frame), state=\(status.value ?? "")"
         )
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         attachment.name = phase; attachment.lifetime = .keepAlways; add(attachment)
@@ -516,7 +516,7 @@ final class StickyPagerDemoUITests: XCTestCase {
         XCTAssertEqual(page.frame.width, window.width, accuracy: 1, file: file, line: line)
         XCTAssertEqual(
             page.frame.minY,
-            app.collectionViews["sp.tabBar.collection"].frame.minY,
+            app.collectionViews["tabBar.collection"].frame.minY,
             accuracy: 1,
             "页面根视图顶部应始终与当前标签栏顶部对齐",
             file: file,
@@ -541,12 +541,12 @@ final class StickyPagerDemoUITests: XCTestCase {
             XCTFail("未取得内容页原生安全区域", file: file, line: line)
             return
         }
-        var viewport = app.collectionViews["sp.tabBar.collection"].frame
+        var viewport = app.collectionViews["tabBar.collection"].frame
         if name.contains("WithAccessories") {
             // Safe Area 包含固定附件区域，标签视口只占其中的剩余空间。
             viewport = viewport
-                .union(app.otherElements["sp.tabBar.leadingAccessory"].frame)
-                .union(app.otherElements["sp.tabBar.trailingAccessory"].frame)
+                .union(app.otherElements["tabBar.leadingAccessory"].frame)
+                .union(app.otherElements["tabBar.trailingAccessory"].frame)
         }
         XCTAssertEqual(table.frame.minX + CGFloat(left), viewport.minX, accuracy: 1, file: file, line: line)
         XCTAssertEqual(table.frame.maxX - CGFloat(right), viewport.maxX, accuracy: 1, file: file, line: line)
@@ -558,7 +558,7 @@ final class StickyPagerDemoUITests: XCTestCase {
     private func assertGridCellsSafeArea(file: StaticString = #filePath, line: UInt = #line) {
         let grid = app.collectionViews["demo.grid"]
         assertPageFrame(grid, file: file, line: line)
-        let safeViewport = app.collectionViews["sp.tabBar.collection"].frame
+        let safeViewport = app.collectionViews["tabBar.collection"].frame
         let cells = (0 ..< 3).map { grid.cells["demo.grid.cell.\($0)"].frame }
         for cell in cells {
             XCTAssertEqual(cell.minY, cells[0].minY, accuracy: 1, "网格应在安全区域内保持三列", file: file, line: line)
@@ -591,8 +591,8 @@ final class StickyPagerDemoUITests: XCTestCase {
     private func assertPinnedList(position: CGFloat) {
         expect("page=list"); expect("progress=1.00")
         let table = app.tables["demo.list"]
-        let tab = app.buttons["sp.tab.1"]
-        let viewport = app.collectionViews["sp.tabBar.collection"].frame
+        let tab = app.buttons["tab.1"]
+        let viewport = app.collectionViews["tabBar.collection"].frame
         let verticalInset: CGFloat = name.contains("WithAccessories") ? 6 : 0
         XCTAssertEqual(viewport.minY, app.navigationBars.firstMatch.frame.maxY, accuracy: 1)
         XCTAssertEqual(tab.frame.minY, viewport.minY + verticalInset, accuracy: 1)
@@ -1106,7 +1106,7 @@ final class StickyPagerDemoUITests: XCTestCase {
             if iteration > 0 {
                 app.terminate(); app.launch(); restoreFullScreen()
                 app.buttons["demo.open"].tap()
-                XCTAssertTrue(app.buttons["sp.tab.0"].waitForExistence(timeout: 5))
+                XCTAssertTrue(app.buttons["tab.0"].waitForExistence(timeout: 5))
             }
             select(1)
             app.tables["demo.list"].swipeUp(); expect("progress=1.00")
@@ -1324,7 +1324,7 @@ final class StickyPagerDemoUITests: XCTestCase {
             expect("progress=0.00")
         }
         XCTAssertGreaterThan(try metric("listTopRequests"), 0)
-        XCTAssertTrue(app.buttons["sp.tab.1"].isSelected)
+        XCTAssertTrue(app.buttons["tab.1"].isSelected)
     }
 
     func testFirstListTabSelectionKeepsTopAligned() {
@@ -1336,14 +1336,14 @@ final class StickyPagerDemoUITests: XCTestCase {
             }
             let table = app.tables["demo.list"]
             XCTAssertTrue(table.waitForExistence(timeout: 5))
-            XCTAssertEqual(table.cells.firstMatch.frame.minY, app.buttons["sp.tab.\(index)"].frame.maxY, accuracy: 1)
+            XCTAssertEqual(table.cells.firstMatch.frame.minY, app.buttons["tab.\(index)"].frame.maxY, accuracy: 1)
             XCTAssertEqual(contentPosition(), 0, accuracy: 1)
         }
     }
 
     func testHeaderStartsAtScreenTopAndPageContentMeetsTabBar() {
         let header = app.otherElements["demo.headerView"]
-        let tab = app.buttons["sp.tab.0"]
+        let tab = app.buttons["tab.0"]
         expect("progress=0.00")
         XCTAssertEqual(header.frame.minY, app.frame.minY, accuracy: 1)
         XCTAssertEqual(header.frame.height, 220, accuracy: 1)
@@ -1353,24 +1353,24 @@ final class StickyPagerDemoUITests: XCTestCase {
         XCTAssertEqual(grid.cells.firstMatch.frame.minY, tab.frame.maxY + 12, accuracy: 1)
         grid.swipeLeft(); expect("page=list"); expect("progress=0.00")
         app.tables["demo.list"].swipeUp(); expect("progress=1.00")
-        XCTAssertEqual(app.buttons["sp.tab.1"].frame.minY, app.navigationBars.firstMatch.frame.maxY, accuracy: 1)
+        XCTAssertEqual(app.buttons["tab.1"].frame.minY, app.navigationBars.firstMatch.frame.maxY, accuracy: 1)
         select(4); expect("page=plain"); expect("progress=1.00")
         let plain = app.staticTexts["demo.plain"]
         plain.swipeDown(); expect("progress=0.00")
         XCTAssertEqual(header.frame.minY, app.frame.minY, accuracy: 1)
-        XCTAssertEqual(plain.frame.minY, app.buttons["sp.tab.4"].frame.minY, accuracy: 1)
+        XCTAssertEqual(plain.frame.minY, app.buttons["tab.4"].frame.minY, accuracy: 1)
         app.buttons["demo.header"].tap(); expect("header=controller")
         XCTAssertEqual(header.frame.minY, app.frame.minY, accuracy: 1)
         app.buttons["demo.height"].tap(); expect("height=300")
         XCTAssertEqual(header.frame.height, 300, accuracy: 1)
-        XCTAssertEqual(app.buttons["sp.tab.4"].frame.minY, app.frame.minY + 300, accuracy: 1)
+        XCTAssertEqual(app.buttons["tab.4"].frame.minY, app.frame.minY + 300, accuracy: 1)
     }
 
     func testCollapsedTabBarStaysAtNavigationBarBottom() {
         func assertPinned(file: StaticString = #filePath, line: UInt = #line) {
             expect("progress=1.00")
             let navigationBar = app.navigationBars.firstMatch
-            let tab = app.buttons["sp.tab.1"]
+            let tab = app.buttons["tab.1"]
             XCTAssertEqual(
                 tab.frame.minY,
                 navigationBar.frame.maxY,
@@ -1425,7 +1425,7 @@ final class StickyPagerDemoUITests: XCTestCase {
             XCTAssertTrue(label.isHittable, file: file, line: line)
             XCTAssertEqual(
                 label.frame.minY,
-                app.buttons["sp.tab.1"].frame.maxY + 12,
+                app.buttons["tab.1"].frame.maxY + 12,
                 accuracy: 1,
                 file: file,
                 line: line
@@ -1486,7 +1486,7 @@ final class StickyPagerDemoUITests: XCTestCase {
         let plain = app.staticTexts["demo.plain"]
         plain.swipeUp()
         expect("progress=1.00")
-        let tab = app.buttons["sp.tab.4"]
+        let tab = app.buttons["tab.4"]
         XCTAssertEqual(tab.frame.minY, app.navigationBars.firstMatch.frame.maxY, accuracy: 1)
         XCTAssertEqual(plain.frame.minY, tab.frame.minY, accuracy: 1)
         XCTAssertEqual(plain.frame.maxY, app.windows.firstMatch.frame.maxY, accuracy: 1)
@@ -1508,38 +1508,38 @@ final class StickyPagerDemoUITests: XCTestCase {
         select(1); expect("page=list"); expect("progress=1.00")
         select(4); expect("page=plain"); expect("progress=1.00")
         plain.swipeDown(); expect("progress=0.00")
-        app.scrollViews["sp.pages"].swipeRight(); expect("page=empty")
+        app.scrollViews["pages"].swipeRight(); expect("page=empty")
     }
 
     func testDynamicTabContentAndDisabledItemStillAllowsPaging() {
-        let tabs = app.collectionViews["sp.tabBar.collection"]
+        let tabs = app.collectionViews["tabBar.collection"]
         let oldHeight = tabs.frame.height
         app.buttons["demo.pages"].tap()
         app.buttons["切换图文标签"].tap()
         XCTAssertGreaterThan(tabs.frame.height, oldHeight)
         app.buttons["demo.pages"].tap()
         app.buttons["更新角标和标题"].tap()
-        XCTAssertEqual(app.buttons["sp.tab.0"].label, "新作品")
-        XCTAssertEqual(app.buttons["sp.tab.0"].value as? String, "99+")
+        XCTAssertEqual(app.buttons["tab.0"].label, "新作品")
+        XCTAssertEqual(app.buttons["tab.0"].value as? String, "99+")
         app.buttons["demo.pages"].tap()
         app.buttons["切换第二项禁用"].tap()
-        XCTAssertFalse(app.buttons["sp.tab.1"].isEnabled)
+        XCTAssertFalse(app.buttons["tab.1"].isEnabled)
         app.collectionViews["demo.grid"].swipeLeft()
         expect("page=list")
-        XCTAssertTrue(app.buttons["sp.tab.1"].isSelected)
+        XCTAssertTrue(app.buttons["tab.1"].isSelected)
         app.buttons["demo.pages"].tap()
         app.buttons["切换指示器样式"].tap()
         expect("page=list")
     }
 
     func testItemSpacingUpdatesGeometryAndPreservesSelectionAndPaging() {
-        let tabs = app.collectionViews["sp.tabBar.collection"]
+        let tabs = app.collectionViews["tabBar.collection"]
         for spacing in [24, 0] {
             app.buttons["demo.pages"].tap()
             app.buttons["标签间距"].tap()
             app.buttons["项间距 \(spacing)"].tap()
-            let first = app.buttons["sp.tab.0"]
-            let second = app.buttons["sp.tab.1"]
+            let first = app.buttons["tab.0"]
+            let second = app.buttons["tab.1"]
             XCTAssertTrue(first.isSelected)
             XCTAssertEqual(second.frame.minX - first.frame.maxX, CGFloat(spacing), accuracy: 1)
             if spacing > 0 {
@@ -1557,28 +1557,28 @@ final class StickyPagerDemoUITests: XCTestCase {
         app.buttons["项间距 16"].tap()
         select(1)
         expect("page=list")
-        XCTAssertTrue(app.buttons["sp.tab.1"].isSelected)
+        XCTAssertTrue(app.buttons["tab.1"].isSelected)
         app.tables["demo.list"].swipeRight()
         expect("page=grid")
         openGallery()
         app.buttons["配置"].tap()
         app.buttons["标签间距"].tap()
         app.buttons["项间距 8"].tap()
-        XCTAssertEqual(app.buttons["sp.tab.1"].frame.minX - app.buttons["sp.tab.0"].frame.maxX, 8, accuracy: 1)
+        XCTAssertEqual(app.buttons["tab.1"].frame.minX - app.buttons["tab.0"].frame.maxX, 8, accuracy: 1)
         select(1)
-        XCTAssertTrue(app.buttons["sp.tab.1"].isSelected)
+        XCTAssertTrue(app.buttons["tab.1"].isSelected)
     }
 
     func testCustomIndicatorGalleryPresetsAndForegroundHitTesting() {
         openGallery()
-        let tabs = app.collectionViews["sp.tabBar.collection"]
+        let tabs = app.collectionViews["tabBar.collection"]
         let originalHeight = tabs.frame.height
         for mode in ["默认下划线", "胶囊", "顶部固定线条", "跟随内容宽度", "内容背景", "自由布局与自定义视图", "隐藏指示器", "默认下划线"] {
             app.buttons["配置"].tap()
             app.buttons["指示器"].tap()
             app.buttons[mode].tap()
             select(1)
-            XCTAssertTrue(app.buttons["sp.tab.1"].isSelected)
+            XCTAssertTrue(app.buttons["tab.1"].isSelected)
             XCTAssertEqual(tabs.frame.height, originalHeight, accuracy: 1)
             let screenshot = XCTAttachment(screenshot: app.screenshot())
             screenshot.name = mode; screenshot.lifetime = .keepAlways
@@ -1587,11 +1587,11 @@ final class StickyPagerDemoUITests: XCTestCase {
         }
         app.buttons["配置"].tap(); app.buttons["自定义卡片"].tap()
         select(1)
-        XCTAssertTrue(app.buttons["sp.tab.1"].isSelected)
+        XCTAssertTrue(app.buttons["tab.1"].isSelected)
         rotate(to: .landscapeLeft)
         XCTAssertTrue(tabs.waitForExistence(timeout: 5))
         select(0)
-        XCTAssertTrue(app.buttons["sp.tab.0"].isSelected)
+        XCTAssertTrue(app.buttons["tab.0"].isSelected)
     }
 
     func testChannelIndicatorPagingAndCancelledGesture() {
@@ -1632,10 +1632,10 @@ final class StickyPagerDemoUITests: XCTestCase {
     private func verifyDifferentTitleLengths() {
         app.buttons["demo.pages"].tap()
         app.buttons["长短标题演示"].tap()
-        XCTAssertEqual(app.buttons["sp.tab.0"].label, "推荐")
-        XCTAssertEqual(app.buttons["sp.tab.1"].label, "编辑精选与深度阅读")
+        XCTAssertEqual(app.buttons["tab.0"].label, "推荐")
+        XCTAssertEqual(app.buttons["tab.1"].label, "编辑精选与深度阅读")
 
-        let pages = app.scrollViews["sp.pages"]
+        let pages = app.scrollViews["pages"]
         for (source, target, direction) in [(0, 1, -1.0), (1, 0, 1.0)] {
             let start = pages.coordinate(withNormalizedOffset: CGVector(dx: direction < 0 ? 0.85 : 0.15, dy: 0.6))
             // 停住后松手，避免短拖动因末端速度变成完成分页。
@@ -1646,7 +1646,7 @@ final class StickyPagerDemoUITests: XCTestCase {
                 thenHoldForDuration: 0.4
             )
             expect(source == 0 ? "page=grid" : "page=list")
-            XCTAssertTrue(app.buttons["sp.tab.\(source)"].isSelected)
+            XCTAssertTrue(app.buttons["tab.\(source)"].isSelected)
             start.press(
                 forDuration: 0.05,
                 thenDragTo: start.withOffset(CGVector(dx: pages.frame.width * 0.7 * direction, dy: 0)),
@@ -1654,7 +1654,7 @@ final class StickyPagerDemoUITests: XCTestCase {
                 thenHoldForDuration: 0.2
             )
             expect(target == 0 ? "page=grid" : "page=list")
-            XCTAssertTrue(app.buttons["sp.tab.\(target)"].isSelected)
+            XCTAssertTrue(app.buttons["tab.\(target)"].isSelected)
         }
     }
 
@@ -1668,10 +1668,10 @@ final class StickyPagerDemoUITests: XCTestCase {
             thenHoldForDuration: 0.4
         )
         expect("page=grid")
-        XCTAssertTrue(app.buttons["sp.tab.0"].isSelected)
+        XCTAssertTrue(app.buttons["tab.0"].isSelected)
         page.swipeLeft()
         expect("page=list")
-        XCTAssertTrue(app.buttons["sp.tab.1"].isSelected)
+        XCTAssertTrue(app.buttons["tab.1"].isSelected)
         select(0); expect("page=grid")
     }
 
@@ -1683,12 +1683,12 @@ final class StickyPagerDemoUITests: XCTestCase {
         app.buttons["demo.pages"].tap(); app.buttons["切换自定义标签"].tap()
         app.collectionViews["demo.grid"].swipeLeft()
         expect("page=list")
-        XCTAssertTrue(app.buttons["sp.tab.1"].isSelected)
+        XCTAssertTrue(app.buttons["tab.1"].isSelected)
     }
 
     func testStandaloneTabGallerySelectionAndLiveContent() {
         openGallery()
-        let favorites = app.buttons["sp.tab.1"]
+        let favorites = app.buttons["tab.1"]
         XCTAssertTrue(favorites.waitForExistence(timeout: 5))
         favorites.tap()
         XCTAssertTrue(favorites.isSelected)
@@ -1719,24 +1719,24 @@ final class StickyPagerDemoUITests: XCTestCase {
             app.buttons["选择动画"].tap()
             app.buttons[title].tap()
             select(1)
-            XCTAssertTrue(app.buttons["sp.tab.1"].isSelected)
+            XCTAssertTrue(app.buttons["tab.1"].isSelected)
             select(0)
-            XCTAssertTrue(app.buttons["sp.tab.0"].isSelected)
+            XCTAssertTrue(app.buttons["tab.0"].isSelected)
         }
     }
 
     func testBuiltInVisualPresetsSwitchAndKeepDefaultAndCustomTabsInteractive() {
         openGallery()
-        let tabs = app.collectionViews["sp.tabBar.collection"]
+        let tabs = app.collectionViews["tabBar.collection"]
         let height = tabs.frame.height
         for preset in ["内容淡化", "图文颜色过渡", "内容缩放", "指示器拉伸", "淡化与拉伸", "标准效果"] {
             app.buttons["配置"].tap()
             app.buttons["视觉与动画"].tap()
             app.buttons[preset].tap()
             select(1)
-            XCTAssertTrue(app.buttons["sp.tab.1"].isSelected)
+            XCTAssertTrue(app.buttons["tab.1"].isSelected)
             select(0)
-            XCTAssertTrue(app.buttons["sp.tab.0"].isSelected)
+            XCTAssertTrue(app.buttons["tab.0"].isSelected)
             XCTAssertEqual(tabs.frame.height, height, accuracy: 1)
             let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
             attachment.name = "visual-preset-\(preset)"
@@ -1749,24 +1749,24 @@ final class StickyPagerDemoUITests: XCTestCase {
         app.buttons["视觉与动画"].tap()
         app.buttons["淡化与拉伸"].tap()
         select(1)
-        XCTAssertTrue(app.buttons["sp.tab.1"].isSelected)
+        XCTAssertTrue(app.buttons["tab.1"].isSelected)
         select(3)
-        XCTAssertFalse(app.buttons["sp.tab.3"].isEnabled)
-        XCTAssertTrue(app.buttons["sp.tab.1"].isSelected)
+        XCTAssertFalse(app.buttons["tab.3"].isEnabled)
+        XCTAssertTrue(app.buttons["tab.1"].isSelected)
     }
 
     func testExplicitIconColorsTouchCancellationAndSelection() {
         app.terminate()
         app.launchArguments = ["--open-demo", "--window-regression", "--rtl", "--spring-effects", "--icon-only-colors"]
         app.launch()
-        let first = app.buttons["sp.tab.0"]
+        let first = app.buttons["tab.0"]
         XCTAssertTrue(first.waitForExistence(timeout: 5))
-        let tabs = app.collectionViews["sp.tabBar.collection"]
+        let tabs = app.collectionViews["tabBar.collection"]
         let titleOnlyHeight = tabs.frame.height
         app.buttons["demo.pages"].tap()
         app.buttons["切换图文标签"].tap()
         XCTAssertGreaterThan(tabs.frame.height, titleOnlyHeight)
-        let second = app.buttons["sp.tab.1"]
+        let second = app.buttons["tab.1"]
         let press = second.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         press.press(forDuration: 0.3, thenDragTo: press.withOffset(CGVector(dx: 0, dy: 160)))
         expect("page=grid")
@@ -1799,7 +1799,7 @@ final class StickyPagerDemoUITests: XCTestCase {
         app.terminate()
         app.launchArguments = ["--open-demo", "--window-regression", "--rtl", "--color-transition"]
         app.launch()
-        XCTAssertTrue(app.buttons["sp.tab.0"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["tab.0"].waitForExistence(timeout: 5))
         let grid = app.collectionViews["demo.grid"]
         let start = grid.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.5))
         start.press(
@@ -1809,10 +1809,10 @@ final class StickyPagerDemoUITests: XCTestCase {
             thenHoldForDuration: 0.3
         )
         expect("page=grid")
-        XCTAssertTrue(app.buttons["sp.tab.0"].isSelected)
+        XCTAssertTrue(app.buttons["tab.0"].isSelected)
         grid.swipeRight()
         expect("page=list")
-        XCTAssertTrue(app.buttons["sp.tab.1"].isSelected)
+        XCTAssertTrue(app.buttons["tab.1"].isSelected)
         select(3); expect("page=empty")
         rotate(to: .landscapeLeft)
         expectSelectedTabAlignment(3)
@@ -1824,7 +1824,7 @@ final class StickyPagerDemoUITests: XCTestCase {
         app.terminate()
         app.launchArguments = ["--open-demo", "--window-regression", "--rtl", "--scale-effects"]
         app.launch()
-        XCTAssertTrue(app.buttons["sp.tab.0"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["tab.0"].waitForExistence(timeout: 5))
         let grid = app.collectionViews["demo.grid"]
         let start = grid.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.5))
         start.press(
@@ -1834,10 +1834,10 @@ final class StickyPagerDemoUITests: XCTestCase {
             thenHoldForDuration: 0.3
         )
         expect("page=grid")
-        XCTAssertTrue(app.buttons["sp.tab.0"].isSelected)
+        XCTAssertTrue(app.buttons["tab.0"].isSelected)
         grid.swipeRight()
         expect("page=list")
-        XCTAssertTrue(app.buttons["sp.tab.1"].isSelected)
+        XCTAssertTrue(app.buttons["tab.1"].isSelected)
         select(3); expect("page=empty")
         rotate(to: .landscapeLeft)
         expectSelectedTabAlignment(3)
@@ -1849,7 +1849,7 @@ final class StickyPagerDemoUITests: XCTestCase {
         app.terminate()
         app.launchArguments = ["--open-demo", "--window-regression", "--rtl", "--spring-effects"]
         app.launch()
-        XCTAssertTrue(app.buttons["sp.tab.0"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["tab.0"].waitForExistence(timeout: 5))
         let grid = app.collectionViews["demo.grid"]
         let start = grid.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.5))
         start.press(
@@ -1859,10 +1859,10 @@ final class StickyPagerDemoUITests: XCTestCase {
             thenHoldForDuration: 0.3
         )
         expect("page=grid")
-        XCTAssertTrue(app.buttons["sp.tab.0"].isSelected)
+        XCTAssertTrue(app.buttons["tab.0"].isSelected)
         grid.swipeRight()
         expect("page=list")
-        XCTAssertTrue(app.buttons["sp.tab.1"].isSelected)
+        XCTAssertTrue(app.buttons["tab.1"].isSelected)
         select(3); expect("page=empty")
         rotate(to: .landscapeLeft)
         expectSelectedTabAlignment(3)
@@ -1874,7 +1874,7 @@ final class StickyPagerDemoUITests: XCTestCase {
         app.terminate()
         app.launchArguments = ["--open-demo", "--window-regression", "--rtl", "--visual-effects", "--custom-tabs"]
         app.launch()
-        XCTAssertTrue(app.buttons["sp.tab.0"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["tab.0"].waitForExistence(timeout: 5))
         let grid = app.collectionViews["demo.grid"]
         let start = grid.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.5))
         start.press(
@@ -1884,10 +1884,10 @@ final class StickyPagerDemoUITests: XCTestCase {
             thenHoldForDuration: 0.3
         )
         expect("page=grid")
-        XCTAssertTrue(app.buttons["sp.tab.0"].isSelected)
+        XCTAssertTrue(app.buttons["tab.0"].isSelected)
         grid.swipeRight()
         expect("page=list")
-        XCTAssertTrue(app.buttons["sp.tab.1"].isSelected)
+        XCTAssertTrue(app.buttons["tab.1"].isSelected)
         select(3); expect("page=empty")
         rotate(to: .landscapeLeft)
         expectSelectedTabAlignment(3)
@@ -1896,27 +1896,27 @@ final class StickyPagerDemoUITests: XCTestCase {
         app.buttons["demo.pages"].tap()
         app.buttons["视觉与动画"].tap()
         app.buttons["标准效果"].tap()
-        XCTAssertTrue(app.buttons["sp.tab.0"].isSelected)
+        XCTAssertTrue(app.buttons["tab.0"].isSelected)
     }
 
     func testCustomTabGallerySwitchesModeAndUpdatesContent() {
         openGallery()
-        let tabs = app.collectionViews["sp.tabBar.collection"]
+        let tabs = app.collectionViews["tabBar.collection"]
         let defaultHeight = tabs.frame.height
         app.buttons["配置"].tap()
         app.buttons["自定义卡片"].tap()
         XCTAssertGreaterThan(tabs.frame.height, defaultHeight)
         select(1)
-        XCTAssertTrue(app.buttons["sp.tab.1"].isSelected)
+        XCTAssertTrue(app.buttons["tab.1"].isSelected)
         app.buttons["配置"].tap()
         app.buttons["更新内容"].tap()
-        XCTAssertEqual(app.buttons["sp.tab.1"].value as? String, "99+")
+        XCTAssertEqual(app.buttons["tab.1"].value as? String, "99+")
         select(3)
-        XCTAssertFalse(app.buttons["sp.tab.3"].isEnabled)
+        XCTAssertFalse(app.buttons["tab.3"].isEnabled)
         // 禁用项不能提交选择；切回默认内容后原来的选中对象仍保留。
         app.buttons["配置"].tap()
         app.buttons["默认内容"].tap()
-        XCTAssertTrue(app.buttons["sp.tab.1"].isSelected)
+        XCTAssertTrue(app.buttons["tab.1"].isSelected)
         XCTAssertEqual(tabs.frame.height, defaultHeight, accuracy: 1)
     }
 
@@ -1924,7 +1924,7 @@ final class StickyPagerDemoUITests: XCTestCase {
         app.terminate()
         app.launchArguments = ["--window-regression", "--open-demo", "--scale-effects"]
         app.launch()
-        XCTAssertTrue(app.buttons["sp.tab.0"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["tab.0"].waitForExistence(timeout: 5))
         testCustomTabPagingAndHeldDragPreserveInteraction()
     }
 
@@ -1932,12 +1932,12 @@ final class StickyPagerDemoUITests: XCTestCase {
         app.terminate()
         app.launchArguments = ["--window-regression", "--open-demo", "--spring-effects", "--paging-trace"]
         app.launch()
-        XCTAssertTrue(app.buttons["sp.tab.0"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["tab.0"].waitForExistence(timeout: 5))
         testCustomTabPagingAndHeldDragPreserveInteraction()
     }
 
     func testCustomTabPagingAndHeldDragPreserveInteraction() {
-        let tabs = app.collectionViews["sp.tabBar.collection"]
+        let tabs = app.collectionViews["tabBar.collection"]
         app.buttons["demo.pages"].tap()
         app.buttons["切换自定义标签"].tap()
         XCTAssertGreaterThan(tabs.frame.height, 44)
@@ -1948,10 +1948,10 @@ final class StickyPagerDemoUITests: XCTestCase {
         expect("page=grid")
         app.collectionViews["demo.grid"].swipeLeft()
         expect("page=list")
-        XCTAssertTrue(app.buttons["sp.tab.1"].isSelected)
+        XCTAssertTrue(app.buttons["tab.1"].isSelected)
         select(3); expect("page=empty")
         expectSelectedTabAlignment(3)
-        let tab = app.buttons["sp.tab.3"]
+        let tab = app.buttons["tab.3"]
         let before = tab.frame.midX
         let distance = tabs.frame.width * 0.25
         print("HELD_TAB_DRAG_BEFORE tab=\(tab.frame) viewport=\(tabs.frame) state=\(status.value ?? "")")
@@ -1974,7 +1974,7 @@ final class StickyPagerDemoUITests: XCTestCase {
         expect("page=empty")
         XCTAssertTrue(tab.isSelected)
         select(0); expect("page=grid")
-        let verticalStart = app.buttons["sp.tab.1"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let verticalStart = app.buttons["tab.1"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         verticalStart.press(
             forDuration: 0.05,
             thenDragTo: verticalStart.withOffset(CGVector(dx: 0, dy: -tabs.frame.minY))
@@ -1993,22 +1993,22 @@ final class StickyPagerDemoUITests: XCTestCase {
             app.terminate()
             app.launchArguments = ["--window-regression", "--open-demo"] + (rtl ? ["--rtl"] : [])
             app.launch()
-            XCTAssertTrue(app.buttons["sp.tab.0"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["tab.0"].waitForExistence(timeout: 5))
             func choose(_ title: String) {
                 app.buttons["demo.pages"].tap()
                 app.buttons["标签宽度"].tap()
                 app.buttons[title].tap()
             }
             choose("紧凑编号内容")
-            let tabs = app.collectionViews["sp.tabBar.collection"]
+            let tabs = app.collectionViews["tabBar.collection"]
             // 默认 content 策略保留自然宽度，宽屏也不均分余量。
             // 自定义配置收到的宽度已扣除默认首尾各 16 pt 留白。
             let availableWidth = max(0, tabs.frame.width - 32)
-            let originalWidth = app.buttons["sp.tab.0"].frame.width
+            let originalWidth = app.buttons["tab.0"].frame.width
             XCTAssertEqual(originalWidth, 44, accuracy: 1)
             choose("最小项宽 24")
             // 最小项宽是下限；编号的自然宽度可能大于 24 pt。
-            let compactWidth = app.buttons["sp.tab.0"].frame.width
+            let compactWidth = app.buttons["tab.0"].frame.width
             XCTAssertGreaterThanOrEqual(compactWidth, 24)
             XCTAssertLessThan(compactWidth, originalWidth - 1, "降低下限后编号项应实际缩小")
             select(1)
@@ -2018,15 +2018,15 @@ final class StickyPagerDemoUITests: XCTestCase {
             choose("最小项宽 120")
             // 宽度变化保留物理滚动偏移，RTL 的首项可能移出视口；用真实拖动重新找到目标。
             select(0)
-            XCTAssertEqual(app.buttons["sp.tab.0"].frame.width, 120, accuracy: 1)
+            XCTAssertEqual(app.buttons["tab.0"].frame.width, 120, accuracy: 1)
             select(1)
             expect("page=list")
             assertPageFrame(app.tables["demo.list"])
             choose("最小项宽 44")
             choose("不可压缩宽内容")
             expect("page=grid")
-            XCTAssertGreaterThan(app.buttons["sp.tab.0"].frame.width, tabs.frame.width)
-            XCTAssertEqual(app.buttons["sp.tab.0"].frame.width, max(480, availableWidth + 80), accuracy: 1)
+            XCTAssertGreaterThan(app.buttons["tab.0"].frame.width, tabs.frame.width)
+            XCTAssertEqual(app.buttons["tab.0"].frame.width, max(480, availableWidth + 80), accuracy: 1)
             assertPageFrame(app.collectionViews["demo.grid"])
             select(1)
             expect("page=list")
@@ -2034,7 +2034,7 @@ final class StickyPagerDemoUITests: XCTestCase {
     }
 
     func testCompactCustomTabsRespectMinimumHeightAndRestoreAfterHiding() {
-        let tabs = app.collectionViews["sp.tabBar.collection"]
+        let tabs = app.collectionViews["tabBar.collection"]
         app.buttons["demo.pages"].tap()
         app.buttons["切换紧凑标签"].tap()
         XCTAssertEqual(tabs.frame.height, 44, accuracy: 1)
@@ -2043,11 +2043,11 @@ final class StickyPagerDemoUITests: XCTestCase {
             app.buttons["标签栏高度"].tap()
             app.buttons[height == 0 ? "隐藏标签栏" : "最小栏高 \(height)"].tap()
             if height == 0 {
-                XCTAssertFalse(app.buttons["sp.tab.0"].isHittable)
+                XCTAssertFalse(app.buttons["tab.0"].isHittable)
             } else {
                 XCTAssertEqual(tabs.frame.height, CGFloat(height), accuracy: 1)
                 assertPageFrame(app.collectionViews["demo.grid"])
-                XCTAssertTrue(app.buttons["sp.tab.0"].isSelected)
+                XCTAssertTrue(app.buttons["tab.0"].isSelected)
             }
             expect("page=grid")
         }
@@ -2057,7 +2057,7 @@ final class StickyPagerDemoUITests: XCTestCase {
     }
 
     func testAutomaticCustomTabHeightUpdatesWithoutExplicitSize() throws {
-        let tabs = app.collectionViews["sp.tabBar.collection"]
+        let tabs = app.collectionViews["tabBar.collection"]
         try openPagesMenu()
         app.buttons["切换自定义标签"].tap()
         let initialHeight = tabs.frame.height
@@ -2070,7 +2070,7 @@ final class StickyPagerDemoUITests: XCTestCase {
         app.buttons["切换多行副标题"].tap()
         XCTAssertEqual(tabs.frame.height, initialHeight, accuracy: 1)
         assertPageFrame(app.collectionViews["demo.grid"])
-        XCTAssertTrue(app.buttons["sp.tab.0"].isSelected)
+        XCTAssertTrue(app.buttons["tab.0"].isSelected)
     }
 
     func testCustomTabSafeAreaLargeTextRTL() {
@@ -2079,16 +2079,16 @@ final class StickyPagerDemoUITests: XCTestCase {
 
     func testRepeatedListTabTapsThenSelectOtherPages() {
         // 一次合成连续触摸，避免多个 tap() 调用间的 XCTest 空闲等待串行化动画。
-        app.buttons["sp.tab.1"].tap(withNumberOfTaps: 5, numberOfTouches: 1)
+        app.buttons["tab.1"].tap(withNumberOfTaps: 5, numberOfTouches: 1)
         expect("page=list")
-        XCTAssertTrue(app.buttons["sp.tab.1"].isSelected)
+        XCTAssertTrue(app.buttons["tab.1"].isSelected)
         assertPageFrame(app.tables["demo.list"])
         select(2)
         expect("page=short")
-        XCTAssertTrue(app.buttons["sp.tab.2"].isSelected)
+        XCTAssertTrue(app.buttons["tab.2"].isSelected)
         select(0)
         expect("page=grid")
-        XCTAssertTrue(app.buttons["sp.tab.0"].isSelected)
+        XCTAssertTrue(app.buttons["tab.0"].isSelected)
         assertPageFrame(app.collectionViews["demo.grid"])
     }
 
@@ -2162,7 +2162,7 @@ final class StickyPagerDemoUITests: XCTestCase {
         select(4)
         expect("page=plain")
         expect("progress=1.00")
-        app.scrollViews["sp.pages"].swipeRight()
+        app.scrollViews["pages"].swipeRight()
         expect("page=empty")
         expect("progress=1.00")
         select(0)
@@ -2178,27 +2178,27 @@ final class StickyPagerDemoUITests: XCTestCase {
         app.buttons["demo.pages"].tap()
         app.buttons["标签宽度"].tap()
         app.buttons["最小项宽 120"].tap()
-        XCTAssertGreaterThanOrEqual(app.buttons["sp.tab.0"].frame.width, 120)
+        XCTAssertGreaterThanOrEqual(app.buttons["tab.0"].frame.width, 120)
     }
 
     func testScrollableTabSelectionCentersAndHorizontalDragPreservesPage() {
         prepareScrollableTabContent()
         // 不同设备的滚动余量不同：验证居中，以及首尾边界的精确钳制。
-        let tabs = app.collectionViews["sp.tabBar.collection"]
+        let tabs = app.collectionViews["tabBar.collection"]
         for (index, page) in [(3, "empty"), (9, "weekly"), (6, "hot")] {
             select(index)
             expect("page=\(page)")
-            let selected = app.buttons["sp.tab.\(index)"]
+            let selected = app.buttons["tab.\(index)"]
             expectSelectedTabAlignment(index)
             XCTAssertTrue(selected.isSelected)
         }
         select(0)
         tabs.swipeLeft()
         expect("page=grid")
-        XCTAssertFalse(app.buttons["sp.tab.0"].isHittable)
+        XCTAssertFalse(app.buttons["tab.0"].isHittable)
         tabs.swipeRight()
         expect("page=grid")
-        XCTAssertTrue(app.buttons["sp.tab.0"].isHittable)
+        XCTAssertTrue(app.buttons["tab.0"].isHittable)
         select(1)
         expect("page=list")
     }
@@ -2206,10 +2206,10 @@ final class StickyPagerDemoUITests: XCTestCase {
     func testHeldTabButtonYieldsToHorizontalDrag() {
         prepareScrollableTabContent()
         select(3); expect("page=empty")
-        let tab = app.buttons["sp.tab.3"]
+        let tab = app.buttons["tab.3"]
         expectSelectedTabAlignment(3)
         let before = tab.frame.midX
-        let tabs = app.collectionViews["sp.tabBar.collection"]
+        let tabs = app.collectionViews["tabBar.collection"]
         let viewport = tabs.frame
         let distance = min(viewport.width * 0.3, before - viewport.minX - 12)
         XCTAssertGreaterThan(distance, 40)
@@ -2244,7 +2244,7 @@ final class StickyPagerDemoUITests: XCTestCase {
         expect("page=short")
         select(1); expect("page=list")
         XCTAssertEqual(try XCTUnwrap(indicatorGeometry()["offsetY"]), scrolled, accuracy: 1)
-        let tab = app.buttons["sp.tab.1"]
+        let tab = app.buttons["tab.1"]
         let start = tab.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         start.press(
             forDuration: 0.05,
@@ -2260,7 +2260,7 @@ final class StickyPagerDemoUITests: XCTestCase {
         XCTAssertEqual(before["isScrollEnabled"], 0)
         collapseHeaderByTouch()
         expect("progress=0.00")
-        let tab = app.buttons["sp.tab.1"]
+        let tab = app.buttons["tab.1"]
         let start = tab.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         start.press(
             forDuration: 0.05,
@@ -2278,12 +2278,12 @@ final class StickyPagerDemoUITests: XCTestCase {
     }
 
     func testTabBarVerticalDragDoesNotSelectTappedItem() {
-        let tab = app.buttons["sp.tab.1"]
+        let tab = app.buttons["tab.1"]
         let start = tab.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -180)))
         expect("page=grid")
         expect("progress=1.00")
-        XCTAssertEqual(app.buttons["sp.tab.0"].frame.minY, app.navigationBars.firstMatch.frame.maxY, accuracy: 1)
+        XCTAssertEqual(app.buttons["tab.0"].frame.minY, app.navigationBars.firstMatch.frame.maxY, accuracy: 1)
     }
 
     func testRTLHorizontalPaging() throws {
@@ -2319,9 +2319,9 @@ final class StickyPagerDemoUITests: XCTestCase {
             app.terminate()
             app.launchArguments = ["--open-demo", "--window-regression"] + (rtl ? ["--rtl"] : [])
             app.launch()
-            XCTAssertTrue(app.buttons["sp.tab.0"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["tab.0"].waitForExistence(timeout: 5))
             rotate(to: .landscapeLeft)
-            let tabs = app.collectionViews["sp.tabBar.collection"]
+            let tabs = app.collectionViews["tabBar.collection"]
             for index in [0, 10, 12] {
                 select(index)
                 expectSelectedTabAlignment(index)
@@ -2358,8 +2358,8 @@ final class StickyPagerDemoUITests: XCTestCase {
             app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         }
         app.launch()
-        XCTAssertTrue(app.buttons["sp.tab.0"].waitForExistence(timeout: 5))
-        let tabs = app.collectionViews["sp.tabBar.collection"]
+        XCTAssertTrue(app.buttons["tab.0"].waitForExistence(timeout: 5))
+        let tabs = app.collectionViews["tabBar.collection"]
         for (step, orientation) in [UIDeviceOrientation.portrait, .landscapeLeft, .landscapeRight, .portrait]
             .enumerated() {
             rotate(to: orientation)
@@ -2464,8 +2464,8 @@ final class StickyPagerDemoUITests: XCTestCase {
         for orientation: UIDeviceOrientation in [.landscapeLeft, .portrait] {
             rotate(to: orientation)
             expect("page=list"); expect("progress=1.00")
-            XCTAssertEqual(app.buttons["sp.tab.1"].frame.minY, app.navigationBars.firstMatch.frame.maxY, accuracy: 1)
-            XCTAssertEqual(app.tables["demo.list"].frame.minY, app.buttons["sp.tab.1"].frame.minY, accuracy: 1)
+            XCTAssertEqual(app.buttons["tab.1"].frame.minY, app.navigationBars.firstMatch.frame.maxY, accuracy: 1)
+            XCTAssertEqual(app.tables["demo.list"].frame.minY, app.buttons["tab.1"].frame.minY, accuracy: 1)
             assertListSafeArea()
         }
         // Duo 旋转后 App 锚点可能不投递边缘触摸；使用实际窗口，并核对新输入确实进入窗口。

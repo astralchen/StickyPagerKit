@@ -24,7 +24,7 @@ def summarize(run):
     seen = set()
     for entry in manifest:
         identifier = entry['testIdentifier']
-        if not identifier.startswith('SPTabBarColorPerformanceTests/'):
+        if not identifier.startswith(('TabBarColorPerformanceTests/', 'SPTabBarColorPerformanceTests/')):
             continue
         test = identifier.split('/')[-1].removesuffix('()')
         if test not in expected:

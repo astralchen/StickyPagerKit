@@ -1,0 +1,213 @@
+import UIKit
+
+/// 字体按 subheadline 的 Dynamic Type 比例缩放；nil 使用系统首选字体，选中态默认为 semibold。
+@MainActor
+public struct TabBarItemStateAppearance {
+    public var font: UIFont?
+    /// nil 按状态解析：选中跟随栏的 tintColor，普通与禁用使用系统标签色。
+    public var titleColor: UIColor?
+    public var iconColor: UIColor?
+    public var badgeBackgroundColor: UIColor = .systemRed
+    public var badgeTextColor: UIColor = .white
+    public init(titleColor: UIColor? = .secondaryLabel, iconColor: UIColor? = .secondaryLabel) {
+        self.titleColor = titleColor
+        self.iconColor = iconColor
+    }
+}
+
+@MainActor
+public struct TabBarItemAppearance {
+    public var normal = TabBarItemStateAppearance()
+    public var selected = TabBarItemStateAppearance(titleColor: nil, iconColor: nil)
+    public var disabled = TabBarItemStateAppearance(titleColor: .tertiaryLabel, iconColor: .tertiaryLabel)
+    public init() {}
+}
+
+/// 栏背景复用 UIKit；赋值到标签栏或 Item 时复制，当前实例支持实时修改。
+@MainActor
+public final class TabBarAppearance: UIBarAppearance {
+    public override class var supportsSecureCoding: Bool {
+        true
+    }
+
+    /// nil 使用所选样式的默认颜色：胶囊使用 tertiarySystemFill，线条跟随栏 tintColor，自定义跟随选中文字颜色。
+    public var indicatorColor: UIColor? {
+        didSet {
+            for bar in bars.allObjects {
+                bar.indicatorAppearanceDidChange()
+            }
+            for item in items.allObjects {
+                item.indicatorAppearanceDidChange()
+            }
+        }
+    }
+
+    /// nil 使用所选样式的默认布局；显式值完整覆盖预设，切换样式不会清除覆盖。
+    /// 仅影响指示器，不参与内容测量；赋值、复制及归档保留值语义。
+    public var indicatorLayout: TabBarIndicatorLayout? {
+        didSet { indicatorChanged() }
+    }
+
+    public var itemAppearance = TabBarItemAppearance() {
+        didSet { changed() }
+    }
+
+    private let bars = NSHashTable<TabBar>.weakObjects()
+    private let items = NSHashTable<TabBarItem>.weakObjects()
+
+    public override var backgroundEffect: UIBlurEffect? {
+        didSet { changed(.decoration) }
+    }
+
+    public override var backgroundColor: UIColor? {
+        didSet { changed(.decoration) }
+    }
+
+    public override var backgroundImage: UIImage? {
+        didSet { changed(.decoration) }
+    }
+
+    public override var backgroundImageContentMode: UIView.ContentMode {
+        didSet { changed(.decoration) }
+    }
+
+    public override var shadowColor: UIColor? {
+        didSet { changed(.decoration) }
+    }
+
+    public override var shadowImage: UIImage? {
+        didSet { changed(.decoration) }
+    }
+
+    public override init(idiom: UIUserInterfaceIdiom) {
+        super.init(idiom: idiom)
+        configureWithDefaultBackground()
+    }
+
+    public override init(barAppearance: UIBarAppearance) {
+        super.init(barAppearance: barAppearance)
+        if let source = barAppearance as? TabBarAppearance {
+            indicatorColor = source.indicatorColor
+            indicatorLayout = source.indicatorLayout
+            itemAppearance = source.itemAppearance
+        }
+    }
+
+    public required init(coder: NSCoder) {
+        super.init(coder: coder)
+        if coder.containsValue(forKey: "indicatorColor") {
+            indicatorColor = coder.decodeObject(of: UIColor.self, forKey: "indicatorColor")
+        }
+        if coder.containsValue(forKey: "indicatorLayout"),
+           let data = coder.decodeObject(of: NSData.self, forKey: "indicatorLayout") as Data? {
+            let decoder = JSONDecoder()
+            decoder.nonConformingFloatDecodingStrategy = .convertFromString(
+                positiveInfinity: "Infinity",
+                negativeInfinity: "-Infinity",
+                nan: "NaN"
+            )
+            indicatorLayout = try? decoder.decode(TabBarIndicatorLayout.self, from: data)
+        }
+        itemAppearance.normal = Self.decodeState(coder, key: "normal", fallback: itemAppearance.normal)
+        itemAppearance.selected = Self.decodeState(coder, key: "selected", fallback: itemAppearance.selected)
+        itemAppearance.disabled = Self.decodeState(coder, key: "disabled", fallback: itemAppearance.disabled)
+    }
+
+    public override func encode(with coder: NSCoder) {
+        super.encode(with: coder)
+        coder.encode(indicatorColor, forKey: "indicatorColor")
+        let encoder = JSONEncoder()
+        encoder.nonConformingFloatEncodingStrategy = .convertToString(
+            positiveInfinity: "Infinity",
+            negativeInfinity: "-Infinity",
+            nan: "NaN"
+        )
+        if let indicatorLayout, let data = try? encoder.encode(indicatorLayout) {
+            coder.encode(data as NSData, forKey: "indicatorLayout")
+        }
+        Self.encodeState(itemAppearance.normal, coder: coder, key: "normal")
+        Self.encodeState(itemAppearance.selected, coder: coder, key: "selected")
+        Self.encodeState(itemAppearance.disabled, coder: coder, key: "disabled")
+    }
+
+    public override func copy(with zone: NSZone? = nil) -> Any {
+        TabBarAppearance(barAppearance: self)
+    }
+
+    public override func configureWithDefaultBackground() {
+        super.configureWithDefaultBackground()
+        backgroundEffect = UIBlurEffect(style: .systemMaterial)
+        backgroundColor = .clear
+    }
+
+    public override func configureWithOpaqueBackground() {
+        super.configureWithOpaqueBackground()
+        changed(.decoration)
+    }
+
+    public override func configureWithTransparentBackground() {
+        super.configureWithTransparentBackground()
+        changed(.decoration)
+    }
+
+    internal func attach(_ bar: TabBar) {
+        bars.add(bar)
+    }
+
+    internal func detach(_ bar: TabBar) {
+        bars.remove(bar)
+    }
+
+    internal func attach(_ item: TabBarItem) {
+        items.add(item)
+    }
+
+    internal func detach(_ item: TabBarItem) {
+        items.remove(item)
+    }
+
+    private func indicatorChanged() {
+        for bar in bars.allObjects {
+            bar.itemDidChange(reason: .indicatorGeometry)
+        }
+        for item in items.allObjects {
+            item.indicatorDidChange()
+        }
+    }
+
+    private func changed(_ reason: TabBarChange = .content) {
+        for bar in bars.allObjects {
+            bar.itemDidChange(reason: reason)
+        }
+        for item in items.allObjects {
+            item.appearanceDidChange(reason)
+        }
+    }
+
+    private static func encodeState(_ state: TabBarItemStateAppearance, coder: NSCoder, key: String) {
+        coder.encode(state.font, forKey: key + ".font")
+        coder.encode(state.titleColor, forKey: key + ".title")
+        coder.encode(state.iconColor, forKey: key + ".icon")
+        coder.encode(state.badgeBackgroundColor, forKey: key + ".badgeBackground")
+        coder.encode(state.badgeTextColor, forKey: key + ".badgeText")
+    }
+
+    private static func decodeState(
+        _ coder: NSCoder,
+        key: String,
+        fallback: TabBarItemStateAppearance
+    ) -> TabBarItemStateAppearance {
+        var state = fallback
+        state.font = coder.decodeObject(of: UIFont.self, forKey: key + ".font")
+        if coder.containsValue(forKey: key + ".title") {
+            state.titleColor = coder.decodeObject(of: UIColor.self, forKey: key + ".title")
+        }
+        if coder.containsValue(forKey: key + ".icon") {
+            state.iconColor = coder.decodeObject(of: UIColor.self, forKey: key + ".icon")
+        }
+        state.badgeBackgroundColor = coder.decodeObject(of: UIColor.self, forKey: key + ".badgeBackground") ?? state
+            .badgeBackgroundColor
+        state.badgeTextColor = coder.decodeObject(of: UIColor.self, forKey: key + ".badgeText") ?? state.badgeTextColor
+        return state
+    }
+}

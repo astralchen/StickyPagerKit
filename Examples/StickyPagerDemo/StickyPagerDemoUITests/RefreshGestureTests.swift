@@ -28,7 +28,7 @@ final class RefreshGestureTests: XCTestCase {
         }
         app.launch()
         defer { app.terminate() }
-        let tab = app.buttons["sp.tab.\(index)"]
+        let tab = app.buttons["tab.\(index)"]
         XCTAssertTrue(tab.waitForExistence(timeout: 10))
         tab.tap()
         let table = app.tables["demo.list"]

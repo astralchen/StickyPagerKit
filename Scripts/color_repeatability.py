@@ -111,7 +111,7 @@ def prepare(build, experiment, device, developer, max_rsd, max_spread):
     for index, reverse in enumerate(ORDER, 1):
         run = plistlib.loads(plistlib.dumps(original))
         value = target(run)
-        value['OnlyTestIdentifiers'] = [f'SPTabBarColorPerformanceTests/{name}' for name in TESTS]
+        value['OnlyTestIdentifiers'] = [f'TabBarColorPerformanceTests/{name}' for name in TESTS]
         value.pop('SkipTestIdentifiers', None)
         for key in ('EnvironmentVariables', 'TestingEnvironmentVariables'):
             value.setdefault(key, {}).update(SP_TAB_COLOR_PROFILE='0', SP_TAB_COLOR_REVERSE=str(int(reverse)))
@@ -169,7 +169,7 @@ def read_batch(run, reverse, device):
     for entry in read(run / 'metrics/manifest.json'):
         identifier = entry['testIdentifier'].removesuffix('()')
         prefix, name = identifier.split('/')
-        if prefix != 'SPTabBarColorPerformanceTests' or name not in TESTS or name in seen:
+        if prefix not in ('TabBarColorPerformanceTests', 'SPTabBarColorPerformanceTests') or name not in TESTS or name in seen:
             raise ValueError('未知、重复或越界的性能指标。')
         seen.add(name)
         filename = entry['metricsFileName']

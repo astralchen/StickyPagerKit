@@ -6,6 +6,24 @@
 
 阶段导航：[SPTabBar P0～P4 契约与验收索引](SPTabBar-Contract-Acceptance.md)；[P5C2～P5C4 实验归档](Experiments/P5C2-P5C4/README.md)。历史节中的旧文件路径和当时提交状态保持原样，迁移后的文件位置见归档来源清单。
 
+## 2026-11-27 标签归档字段与无障碍标识符去前缀
+
+开发阶段的最终实现直接以无前缀字段读写标签归档，同时采用新的 Swift 运行时类名，旧版归档需要重新生成。Duo 模拟器实际写出的标签和安全外观归档均通过往返校验。检查二进制属性列表，类名为 `StickyPagerKit.TabBarItem` 和 `StickyPagerKit.TabBarAppearance`，标签的 16 个原带前缀字段以及外观的 `indicatorColor`、`indicatorLayout` 均使用新键。[归档字段清单](Results/unprefixed-final-archive/fields.json)
+
+iPhone 17 Pro（iOS 26.5 模拟器）运行模型、外观、指示器、附件、内容缩放及标签栏聚焦库测试，118/118 通过。[库测试摘要](Results/unprefixed-final-library/summary.json)
+
+iPhone 17（iOS 27.2 模拟器）运行 2 项 Demo 单元测试和 3 项 UI 测试，5/5 通过。UI 用例按新标识符查询标签栏、标签按钮和分页视图，覆盖真实拖动、禁用项及 RTL 深色模式角标。两个最终批次均为 Debug，源码指纹一致，0 跳过，四类运行时诊断均为 0。[Demo 测试摘要](Results/unprefixed-final-demo/summary.json)
+
+## 2026-11-27 移除 Swift 标识符的 SP 前缀
+
+仅更改 Swift 类型名时曾补验旧版本升级读取，后续归档格式以本页上方记录为准。在 iPhone 17（iOS 27.2 模拟器）上用改名前提交 `201b8bb` 的实现写出标签对象和单独的安全外观归档，再用当时的源码编译独立进程读取。标题、tag、角标、内嵌外观及单独外观的指示器布局均与写入值一致。[旧版写入代码](Results/swift-names-archive-upgrade/old.swift) · [当时的读取断言](Results/swift-names-archive-upgrade/current.swift)
+
+修复采集脚本的旧 XCTest 筛选器后，iPhone 17 Pro（iOS 26.5 模拟器）通过 Release 宿主运行 `TabBarColorAttributionTests.testWorkloadColorsOff`。最终脚本只执行指定的 1 项测试，Time Profiler 附加到握手返回的宿主 PID，导出的 `ColorAttributionWorkload` 起止标记配对。Instruments 同时报告一张表缺少已知输入源。本次仅验证采集流程。归档脚本测试 10/10、正式脚本测试 22/22 通过。使用副本重读改名前的 10 组性能指标，逐行结果与原报告一致。[测试摘要](Results/swift-names-profile-final/summary.json) · [采集终态](Results/swift-names-profile-final/execution.json) · [标记](Results/swift-names-profile-final/signposts.xml) · [Instruments 日志](Results/swift-names-profile-final/xctrace.log)
+
+Xcode 27.2 Debug。iPhone 17 Pro（iOS 26.5 模拟器）先通过 8 项归档和选择进度测试，再通过完整库测试 **520/520**。归档回归核对旧类名能解析到 `TabBarItem` 和 `TabBarAppearance`，并验证标签和内嵌外观的归档往返。按颜色采样用例要求，库测试宿主关闭 Main Thread Checker。[聚焦摘要](Results/swift-names-library-focused/summary.json) · [完整库测试摘要](Results/swift-names-library-full/summary.json)
+
+Demo 首次指定的模拟器标识有误，测试未启动。更正后在 iPhone 17（iOS 27.2 模拟器）上运行 Demo 单元测试和首次切换列表标签的 UI 测试，**20/20 通过**。库与 Demo 最终摘要均为 0 跳过，源码指纹一致，四类运行时诊断均为 0。另通过 22 项 Python 脚本测试及 SwiftFormat 0.64.0 检查。本次未运行完整 Demo UI 套件、真机、iOS 15 或 Release 验证。[首次日志](Results/swift-names-demo-01/xcodebuild.log) · [Demo 摘要](Results/swift-names-demo-02/summary.json)
+
 ## 2026-11-27 自动顶部回弹与无 Header 演示
 
 Xcode 27.2 Debug。iPhone 17 Pro（iOS 26.5 模拟器）上，18 项顶部回弹和嵌套分页库测试全部通过，四类运行时诊断为 0。验证了按页配置优先级、有效的显式绑定、普通页异步发现列表、显式解绑，以及同一内页在外层无 Header、固定 Header、移除 Header 后的归属。[聚焦库测试](Results/automatic-bounce-library-01/summary.json)

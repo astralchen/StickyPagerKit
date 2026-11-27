@@ -76,9 +76,9 @@ final class TabBarPositioningUITests: XCTestCase {
         XCTAssertTrue(app.buttons["配置"].waitForExistence(timeout: 8))
         app.buttons["配置"].tap()
         app.buttons["紧凑编号内容"].tap()
-        let collection = app.collectionViews["sp.tabBar.collection"]
-        let first = app.buttons["sp.tab.0"]
-        let second = app.buttons["sp.tab.1"]
+        let collection = app.collectionViews["tabBar.collection"]
+        let first = app.buttons["tab.0"]
+        let second = app.buttons["tab.1"]
         XCTAssertTrue(second.waitForExistence(timeout: 4))
         second.tap()
         expect { second.isSelected }
@@ -122,8 +122,8 @@ final class TabBarPositioningUITests: XCTestCase {
     func testDefaultDimensionsAndFixedWidthPreserveSelectionAndRestore() {
         app.launchArguments = ["--open-gallery"]
         app.launch()
-        let collection = app.collectionViews["sp.tabBar.collection"]
-        let second = app.buttons["sp.tab.1"]
+        let collection = app.collectionViews["tabBar.collection"]
+        let second = app.buttons["tab.1"]
         XCTAssertTrue(second.waitForExistence(timeout: 8))
         second.tap()
         expect { second.isSelected }
@@ -161,8 +161,8 @@ final class TabBarPositioningUITests: XCTestCase {
     private func checkAutomaticIndicatorStyles(rtl: Bool) {
         app.launchArguments = ["--open-gallery"] + (rtl ? ["--rtl"] : [])
         app.launch()
-        let second = app.buttons["sp.tab.1"]
-        let collection = app.collectionViews["sp.tabBar.collection"]
+        let second = app.buttons["tab.1"]
+        let collection = app.collectionViews["tabBar.collection"]
         XCTAssertTrue(second.waitForExistence(timeout: 8))
         second.tap()
         expect { second.isSelected }
@@ -195,14 +195,14 @@ final class TabBarPositioningUITests: XCTestCase {
     func testPagerPositioningMenuPreservesPageAndAppliesWidths() {
         app.launchArguments = ["--open-demo"]
         app.launch()
-        let first = app.buttons["sp.tab.0"]
-        let second = app.buttons["sp.tab.1"]
+        let first = app.buttons["tab.0"]
+        let second = app.buttons["tab.1"]
         XCTAssertTrue(second.waitForExistence(timeout: 8))
         second.tap()
         let status = app.staticTexts["demo.status"]
         expect { (status.value as? String ?? "").contains("page=list;") }
         let originalWidth = first.frame.width
-        let collection = app.collectionViews["sp.tabBar.collection"]
+        let collection = app.collectionViews["tabBar.collection"]
         chooseMode(1, gallery: false)
         expect { abs(first.frame.width - max(44, (collection.frame.width - 32) / 13)) < 1 }
         for mode in [2, 3, 0] {
@@ -222,7 +222,7 @@ final class TabBarPositioningUITests: XCTestCase {
                 action.tap()
                 return
             }
-            let menu = app.collectionViews.matching(NSPredicate(format: "identifier != %@", "sp.tabBar.collection"))
+            let menu = app.collectionViews.matching(NSPredicate(format: "identifier != %@", "tabBar.collection"))
                 .firstMatch
             XCTAssertTrue(menu.waitForExistence(timeout: 4))
             menu.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).press(
@@ -239,9 +239,9 @@ final class TabBarPositioningUITests: XCTestCase {
             app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         }
         app.launch()
-        let second = app.buttons["sp.tab.1"]
+        let second = app.buttons["tab.1"]
         XCTAssertTrue(second.waitForExistence(timeout: 8))
-        let collection = app.collectionViews["sp.tabBar.collection"]
+        let collection = app.collectionViews["tabBar.collection"]
         reveal(second, in: collection, rtl: rtl)
         second.tap()
         let status = app.staticTexts["demo.status"]
@@ -282,7 +282,7 @@ final class TabBarPositioningUITests: XCTestCase {
                 XCTAssertEqual(second.frame.height, height - verticalInsets, accuracy: 1)
                 XCTAssertTrue(second.isSelected)
                 // 紧凑卡片仍可真实点击切页，恢复时也不能累积点击回调。
-                let first = app.buttons["sp.tab.0"]
+                let first = app.buttons["tab.0"]
                 reveal(first, in: collection, rtl: rtl)
                 first.tap()
                 expect { first.isSelected }
@@ -309,10 +309,10 @@ final class TabBarPositioningUITests: XCTestCase {
     private func checkPagerCards(rtl: Bool) {
         app.launchArguments = ["--open-demo", "--custom-tabs"] + (rtl ? ["--rtl"] : [])
         app.launch()
-        let second = app.buttons["sp.tab.1"]
+        let second = app.buttons["tab.1"]
         XCTAssertTrue(second.waitForExistence(timeout: 8))
         second.tap()
-        let collection = app.collectionViews["sp.tabBar.collection"]
+        let collection = app.collectionViews["tabBar.collection"]
         let status = app.staticTexts["demo.status"]
         expect { (status.value as? String ?? "").contains("page=list;") }
         for mode in [1, 2, 3, 0, 1] {
@@ -325,7 +325,7 @@ final class TabBarPositioningUITests: XCTestCase {
             capture("卡片-" + modes[mode])
         }
         // fill 中仍可真实点击切页，恢复默认内容不改变模式或选择。
-        let third = app.buttons["sp.tab.2"]
+        let third = app.buttons["tab.2"]
         reveal(third, in: collection, rtl: rtl)
         third.tap()
         expect { third.isSelected }

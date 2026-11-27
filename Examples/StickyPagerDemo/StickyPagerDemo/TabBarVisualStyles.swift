@@ -4,7 +4,7 @@ import StickyPagerKit
 /// 通用视觉预设示例；独立栏与分页容器使用同一个公开配置。
 @MainActor
 enum DemoTabBarVisualStyles {
-    static func installLaunchStyle(on bar: SPTabBar) {
+    static func installLaunchStyle(on bar: TabBar) {
         if ProcessInfo.processInfo.arguments.contains("--spring-effects") {
             bar.selectionAnimationStyle = .spring
             bar.visualStyle = .scale
@@ -29,12 +29,12 @@ enum DemoTabBarVisualStyles {
         }
     }
 
-    static func menu(for bar: SPTabBar) -> UIMenu {
+    static func menu(for bar: TabBar) -> UIMenu {
         UIMenu(title: "视觉与动画", children: [UIDeferredMenuElement.uncached { [weak bar] completion in
             guard let bar else {
                 completion([]); return
             }
-            let presets: [(String, SPTabBarVisualStyle)] = [
+            let presets: [(String, TabBarVisualStyle)] = [
                 ("标准效果", .standard),
                 ("内容淡化", .fade),
                 ("图文颜色过渡", .colorTransition),

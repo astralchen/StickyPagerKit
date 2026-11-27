@@ -4,7 +4,7 @@ import StickyPagerKit
 /// 只在专用验收参数下安装。通过公开 API 发起有限输入，记录真实生命周期，不推进框架时钟。
 @MainActor
 final class DemoTabStateProbe: NSObject {
-    private weak var bar: SPTabBar?
+    private weak var bar: TabBar?
     private var timer: Timer?
     private var pending: Task<Void, Never>?
     private var requests = 0
@@ -15,7 +15,7 @@ final class DemoTabStateProbe: NSObject {
     private var mutation = "none"
     private var mutationScheduled = false
 
-    init(bar: SPTabBar) {
+    init(bar: TabBar) {
         self.bar = bar
         super.init()
         NotificationCenter.default.addObserver(
@@ -45,7 +45,7 @@ final class DemoTabStateProbe: NSObject {
         guard let bar, let index = bar.selectedIndex,
               let list = bar.subviews.compactMap({ $0 as? UICollectionView }).first,
               let cell = list.cellForItem(at: IndexPath(item: index, section: 0)),
-              let host = cell.contentView.subviews.first(where: { $0.accessibilityIdentifier == "sp.tab.visualHost" }) else {
+              let host = cell.contentView.subviews.first(where: { $0.accessibilityIdentifier == "tab.visualHost" }) else {
             return 1
         }
         return host.transform.a
@@ -86,7 +86,7 @@ final class DemoTabStateProbe: NSObject {
         timer = nil
     }
 
-    func didSelect(_ item: SPTabBarItem) {
+    func didSelect(_ item: TabBarItem) {
         guard !mutationScheduled,
               let argument = ProcessInfo.processInfo.arguments.first(where: { $0.hasPrefix("--tab-mutation=") }) else {
             return

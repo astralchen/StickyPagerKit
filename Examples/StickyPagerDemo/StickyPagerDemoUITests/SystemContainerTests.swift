@@ -9,7 +9,7 @@ final class SystemContainerTests: XCTestCase {
     }
 
     private var tabs: XCUIElement {
-        app.collectionViews["sp.tabBar.collection"]
+        app.collectionViews["tabBar.collection"]
     }
 
     private var systemTabs: XCUIElement {
@@ -101,7 +101,7 @@ final class SystemContainerTests: XCTestCase {
     }
 
     private func select(_ index: Int, page: String) {
-        app.buttons["sp.tab.\(index)"].tap()
+        app.buttons["tab.\(index)"].tap()
         expect("page=\(page);")
     }
 

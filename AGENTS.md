@@ -8,7 +8,7 @@ StickyPagerKit 是通过 Swift Package Manager 分发的 UIKit 粘性 Header 与
 
 | 路径 | 职责 |
 | --- | --- |
-| `Sources/StickyPagerKit/Container/SPPageViewController.swift` | 容器入口、页面缓存、布局、切页及控制器生命周期 |
+| `Sources/StickyPagerKit/Container/PageViewController.swift` | 容器入口、页面缓存、布局、切页及控制器生命周期 |
 | `Sources/StickyPagerKit/Interfaces/` | 数据源与代理协议 |
 | `Sources/StickyPagerKit/Layout/` | Header 与标签栏高度配置、状态 |
 | `Sources/StickyPagerKit/TabBar/` | 标签对象、外观、测量、布局和交互 |
@@ -28,7 +28,7 @@ Demo 通过本地 Package 引用根目录库，包含 `StickyPagerDemo`（应用
 
 - 开始修改前检查 `git status --short`、相关 diff 和适用的目录规则，保留用户已有修改；不擅自提交或推送。
 - 遇到不熟悉的功能时，先调研 GitHub 上维护活跃、许可证明确的同类开源项目，比较实现思路、依赖和已知问题，优先借鉴成熟设计；引用代码前确认来源可靠、许可证与本项目兼容。
-- 遵循邻近源码：`SP` 类型前缀、类型使用 UpperCamelCase、成员使用 lowerCamelCase、四空格缩进，公开说明使用中文 `///`。
+- 遵循邻近源码：类型使用无项目前缀的 UpperCamelCase、成员使用 lowerCamelCase、四空格缩进，公开说明使用中文 `///`。
 - 保留公开扩展点的 `open` / `public` 语义；实现细节使用 `internal` / `private`，不要仅为测试扩大公开 API。库测试使用 `@testable import StickyPagerKit`。
 - 保持主 actor 隔离、弱数据源与弱代理关系。新增系统 API 应保留 iOS 15 的可用性边界和旧系统路径，不为消除编译错误直接提高部署目标。
 - 输入处理保持现有契约：布局数值归一化、越界选择忽略、重复页面标识拒绝整次快照并保留旧状态，不改成崩溃或部分更新。
@@ -38,10 +38,10 @@ Demo 通过本地 Package 引用根目录库，包含 `StickyPagerDemo`（应用
 ## 需要保持的行为边界
 
 - **布局与安全区域：** Header 总高度包含顶部安全区域，折叠范围为 `max(0, headerHeight - safeTop - minimumHeaderHeight)`。页面根视图顶部与当前标签栏顶部对齐，宽度和底边延伸至容器边界；标签栏在页面上方，框架通过子控制器附加安全区域及必要的滚动 inset 避让其遮挡。内部控件及滚动内容分别通过 Safe Area 和 `adjustedContentInset` 避让系统栏，不重复扣除系统栏高度；详见 `README.md` 的“滚动坐标与布局”。
-- **滚动所有权：** `SPScrollBinding` 保留业务 delegate，只管理框架贡献的 inset，并在解绑时恢复业务设置。每页只协调一个主要纵向滚动视图；复杂页面允许显式绑定，异步替换后重新发现。普通页面不额外包装滚动容器。
+- **滚动所有权：** `ScrollBinding` 保留业务 delegate，只管理框架贡献的 inset，并在解绑时恢复业务设置。每页只协调一个主要纵向滚动视图；复杂页面允许显式绑定，异步替换后重新发现。普通页面不额外包装滚动容器。
 - **分页与生命周期：** 页面以稳定标识复用和保存位置；转场取消、重载、缓存淘汰和尺寸变化不能让旧页回调覆盖当前状态。保持 containment、appearance 转发及选中提交时机。RTL 改变视觉排列，不改变逻辑索引。
 - **嵌套横向滚动：** 内部 Section 在可滚动方向优先处理手势，到边界后下一次向外拖动可交给外层分页；归属在手势开始时判定，不在拖动中途抢占，并兼顾 RTL 和系统返回手势。
-- **标签模型和外观：** `SPTabBarItem` 按对象身份区分；Appearance 赋值时复制，通过宿主 getter 修改时实时刷新。保持显式颜色与自动 `tintColor` 的优先级，以及点击、程序化选择、分页手势的不同回调语义。布局变化需兼顾 Dynamic Type、左右安全区域和 RTL。
+- **标签模型和外观：** `TabBarItem` 按对象身份区分；Appearance 赋值时复制，通过宿主 getter 修改时实时刷新。保持显式颜色与自动 `tintColor` 的优先级，以及点击、程序化选择、分页手势的不同回调语义。布局变化需兼顾 Dynamic Type、左右安全区域和 RTL。
 
 ## 本机 Xcode 外部代理授权
 
@@ -75,7 +75,7 @@ SP_SCOPE=demo Scripts/validate.sh test
 SP_SCOPE=library SP_CONFIGURATION=Release Scripts/validate.sh test ENABLE_TESTABILITY=YES
 
 # 聚焦验证示例；额外参数直接传给 xcodebuild
-SP_SCOPE=library Scripts/validate.sh test -only-testing:StickyPagerKitTests/SPPagingScrollViewTests
+SP_SCOPE=library Scripts/validate.sh test -only-testing:StickyPagerKitTests/PagingScrollViewTests
 SP_SCOPE=demo Scripts/validate.sh test -only-testing:StickyPagerDemoUITests/CompositionalGestureTests
 ```
 
@@ -93,8 +93,8 @@ git diff --check
 | 改动 | 验证范围 |
 | --- | --- |
 | 容器、几何、绑定、发现、缓存或生命周期 | 相关 `StickyPagerKitTests`；影响交互时补 Demo UI 测试 |
-| 标签模型、外观或布局 | 对应 `SPTabBar*Tests`；影响容器或交互时补相关库测试或 Demo UI 测试 |
-| 分页或嵌套滚动仲裁 | `SPPagingScrollViewTests`、容器分页测试及 `CompositionalGestureTests` 的真实触摸 |
+| 标签模型、外观或布局 | 对应 `TabBar*Tests`；影响容器或交互时补相关库测试或 Demo UI 测试 |
+| 分页或嵌套滚动仲裁 | `PagingScrollViewTests`、容器分页测试及 `CompositionalGestureTests` 的真实触摸 |
 | Demo 系统容器、安全区域或系统栏 | `SystemContainerTests`，按影响覆盖 iPhone／iPad、旋转和 RTL |
 | Package、工程或构建配置 | 受影响的库／Demo 构建和测试；按变更补 Release 与工具链兼容性验证 |
 | 仅文档 | 核对路径、命令和描述，检查 diff；无需构建或测试 |

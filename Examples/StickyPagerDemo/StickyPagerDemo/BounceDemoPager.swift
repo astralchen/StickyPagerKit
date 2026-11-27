@@ -1,7 +1,7 @@
 import UIKit
 import StickyPagerKit
 
-private extension SPTopBounceBehavior {
+private extension TopBounceBehavior {
     var menuTitle: String {
         switch self {
         case .automatic: "自动回弹"
@@ -13,7 +13,7 @@ private extension SPTopBounceBehavior {
 
 /// 顶部回弹演示；显示帧指标仅用于真实触摸回归，不驱动被测交互。
 @MainActor
-final class BounceDemoPager: SPPageViewController, SPPageViewControllerDataSource {
+final class BounceDemoPager: PageViewController, PageViewControllerDataSource {
     var showsHeader = true
     private let names = ["长列表", "页面刷新", "短列表", "空列表", "普通页", "固定控件"]
     private let metrics = BounceMetricsLabel()
@@ -38,7 +38,7 @@ final class BounceDemoPager: SPPageViewController, SPPageViewControllerDataSourc
             header.backgroundColor = .secondarySystemBackground
             header.accessibilityIdentifier = "bounce.header"
             headerView = header
-            layout = SPPageLayout(headerHeight: 260)
+            layout = PageLayout(headerHeight: 260)
         }
         metrics.accessibilityIdentifier = "bounce.metrics"
         metrics.isAccessibilityElement = true
@@ -58,7 +58,7 @@ final class BounceDemoPager: SPPageViewController, SPPageViewControllerDataSourc
     isolated deinit { link?.invalidate() }
 
     private func makeModeMenu() -> UIMenu {
-        let modes: [SPTopBounceBehavior] = [.automatic, .container, .page]
+        let modes: [TopBounceBehavior] = [.automatic, .container, .page]
         let choices = UIDeferredMenuElement.uncached { [weak self] completion in
             guard let self else {
                 completion([])
@@ -81,30 +81,30 @@ final class BounceDemoPager: SPPageViewController, SPPageViewControllerDataSourc
         return UIMenu(title: "默认回弹模式", options: .singleSelection, children: [choices])
     }
 
-    func numberOfPages(in pageViewController: SPPageViewController) -> Int {
+    func numberOfPages(in pageViewController: PageViewController) -> Int {
         names.count
     }
 
     func pageViewController(
-        _ pageViewController: SPPageViewController,
+        _ pageViewController: PageViewController,
         identifierForPageAt index: Int
     ) -> AnyHashable {
         index
     }
 
-    func pageViewController(_ pageViewController: SPPageViewController, tabBarItemAt index: Int) -> SPTabBarItem {
-        SPTabBarItem(title: names[index])
+    func pageViewController(_ pageViewController: PageViewController, tabBarItemAt index: Int) -> TabBarItem {
+        TabBarItem(title: names[index])
     }
 
     func pageViewController(
-        _ pageViewController: SPPageViewController,
+        _ pageViewController: PageViewController,
         topBounceBehaviorForPageAt index: Int
-    ) -> SPTopBounceBehavior? {
+    ) -> TopBounceBehavior? {
         index == 1 ? .page : nil
     }
 
     func pageViewController(
-        _ pageViewController: SPPageViewController,
+        _ pageViewController: PageViewController,
         viewControllerAt index: Int
     ) -> UIViewController {
         BounceDemoPage(index: index)

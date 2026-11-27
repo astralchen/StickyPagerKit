@@ -16,7 +16,7 @@ final class RefreshRegressionProbe {
     private(set) var metrics: [String: Double] = [:]
 
     var currentHeaderY: CGFloat? {
-        (page?.parent as? SPPageViewController)?.tabBar.frame.minY
+        (page?.parent as? PageViewController)?.tabBar.frame.minY
     }
 
     init(page: DemoList) {
@@ -37,7 +37,7 @@ final class RefreshRegressionProbe {
         metrics = ["refreshStarted": 1]
         Task { [weak self] in
             try? await Task.sleep(nanoseconds: 1_000_000_000)
-            guard let self, let page = self.page, let pager = page.parent as? SPPageViewController,
+            guard let self, let page = self.page, let pager = page.parent as? PageViewController,
                   let index = pager.selectedIndex else {
                 return
             }
@@ -52,7 +52,7 @@ final class RefreshRegressionProbe {
     }
 
     func willEndRefreshing() {
-        guard let page, let pager = page.parent as? SPPageViewController else {
+        guard let page, let pager = page.parent as? PageViewController else {
             return
         }
         baselineTabY = pager.tabBar.frame.minY
@@ -67,7 +67,7 @@ final class RefreshRegressionProbe {
     }
 
     private func recordEndedGeometry() {
-        guard let page, let pager = page.parent as? SPPageViewController else {
+        guard let page, let pager = page.parent as? PageViewController else {
             return
         }
         metrics["refreshEnded"] = 1
@@ -88,7 +88,7 @@ final class RefreshRegressionProbe {
             guard displayLink == nil else {
                 return
             }
-            guard let page, let pager = page.parent as? SPPageViewController else {
+            guard let page, let pager = page.parent as? PageViewController else {
                 return
             }
             // reloadData 的原生行高结算可能发生在刷新结束与触摸之间；拖动方向从真实 pan 开始计量。
@@ -109,7 +109,7 @@ final class RefreshRegressionProbe {
     }
 
     fileprivate func sample() {
-        guard metrics["refreshEnded"] == 1, let page, let pager = page.parent as? SPPageViewController,
+        guard metrics["refreshEnded"] == 1, let page, let pager = page.parent as? PageViewController,
               let minimumDragTabY, page.tableView.panGestureRecognizer.state == .changed else {
             return
         }

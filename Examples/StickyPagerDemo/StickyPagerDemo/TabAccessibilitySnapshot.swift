@@ -4,15 +4,15 @@ import StickyPagerKit
 /// 系统设置端到端验收的只读快照；只在图库的专用启动参数下读取。
 @MainActor
 enum DemoTabAccessibilitySnapshot {
-    static func read(bar: SPTabBar, commits: Int) -> String {
+    static func read(bar: TabBar, commits: Int) -> String {
         func descendants(_ view: UIView) -> [UIView] {
             view.subviews.flatMap { [$0] + descendants($0) }
         }
         let views = descendants(bar)
-        let allHosts = views.filter { $0.accessibilityIdentifier == "sp.tab.visualHost" }
+        let allHosts = views.filter { $0.accessibilityIdentifier == "tab.visualHost" }
         let collection = views.compactMap { $0 as? UICollectionView }.first
         let hosts = (collection?.visibleCells ?? []).flatMap { descendants($0) }
-            .filter { $0.accessibilityIdentifier == "sp.tab.visualHost" }
+            .filter { $0.accessibilityIdentifier == "tab.visualHost" }
         let alpha = collection?.visibleCells.map { $0.contentView.alpha }.min() ?? 1
         let focused = UIAccessibility.focusedElement(using: .notificationVoiceOver)
         let focusID = (focused as? UIView)?.accessibilityIdentifier ?? "none"

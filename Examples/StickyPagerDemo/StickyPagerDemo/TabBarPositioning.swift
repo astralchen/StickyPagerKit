@@ -4,12 +4,12 @@ import StickyPagerKit
 /// 独立标签栏与分页 Demo 共用的布局和内置内容尺寸菜单。
 @MainActor
 enum DemoTabBarPositioning {
-    static func menu(for bar: SPTabBar) -> UIMenu {
+    static func menu(for bar: TabBar) -> UIMenu {
         UIMenu(title: "标签布局模式", children: [UIDeferredMenuElement.uncached { [weak bar] completion in
             guard let bar else {
                 completion([]); return
             }
-            let modes: [(String, SPTabBarLayoutConfiguration.ItemSizing, SPTabBarLayoutConfiguration.Alignment)] = [
+            let modes: [(String, TabBarLayoutConfiguration.ItemSizing, TabBarLayoutConfiguration.Alignment)] = [
                 ("均衡分配", .balanced, .leading),
                 ("等宽填充", .equal, .leading),
                 ("内容居中", .content, .center),
@@ -33,13 +33,13 @@ enum DemoTabBarPositioning {
         }])
     }
 
-    static func contentMenu(for bar: SPTabBar) -> UIMenu {
+    static func contentMenu(for bar: TabBar) -> UIMenu {
         UIMenu(title: "默认内容尺寸", children: [
             UIAction(title: "恢复默认尺寸") { [weak bar] _ in
-                bar?.defaultContentLayout = SPTabBarDefaultContentLayout()
+                bar?.defaultContentLayout = TabBarDefaultContentLayout()
             },
             UIAction(title: "紧凑图文") { [weak bar] _ in
-                var content = SPTabBarDefaultContentLayout()
+                var content = TabBarDefaultContentLayout()
                 content.imagePlacement = .inline
                 content.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: 8, bottom: 4, trailing: 8)
                 content.minimumHeight = 32
@@ -48,7 +48,7 @@ enum DemoTabBarPositioning {
                 bar?.defaultContentLayout = content
             },
             UIAction(title: "宽松图文") { [weak bar] _ in
-                var content = SPTabBarDefaultContentLayout()
+                var content = TabBarDefaultContentLayout()
                 content.contentInsets = NSDirectionalEdgeInsets(top: 16, leading: 24, bottom: 16, trailing: 24)
                 content.iconSize = CGSize(width: 32, height: 32)
                 content.imageTitleSpacing = 8

@@ -37,12 +37,12 @@ final class TopBounceGestureTests: XCTestCase {
             entry.tap()
             XCTAssertFalse(app.staticTexts["bounce.header"].exists)
         }
-        let tab = app.buttons["sp.tab.\(page)"]
-        XCTAssertTrue(app.buttons["sp.tab.0"].waitForExistence(timeout: 10))
+        let tab = app.buttons["tab.\(page)"]
+        XCTAssertTrue(app.buttons["tab.0"].waitForExistence(timeout: 10))
         if rtl {
-            XCTAssertGreaterThan(app.buttons["sp.tab.0"].frame.midX, app.buttons["sp.tab.1"].frame.midX)
+            XCTAssertGreaterThan(app.buttons["tab.0"].frame.midX, app.buttons["tab.1"].frame.midX)
         }
-        let tabs = app.collectionViews["sp.tabBar.collection"]
+        let tabs = app.collectionViews["tabBar.collection"]
         for _ in 0 ..< 3 where !tab.exists || !tab.isHittable {
             if rtl {
                 tabs.swipeRight()
@@ -222,7 +222,7 @@ final class TopBounceGestureTests: XCTestCase {
         app.launchArguments = ["--open-bounce"]
         app.launch()
         defer { app.terminate() }
-        let tabs = app.collectionViews["sp.tabBar.collection"]
+        let tabs = app.collectionViews["tabBar.collection"]
         XCTAssertTrue(tabs.waitForExistence(timeout: 10))
         let navigation = app.navigationBars.firstMatch
         XCTAssertGreaterThan(tabs.frame.minY, navigation.frame.maxY + 1)

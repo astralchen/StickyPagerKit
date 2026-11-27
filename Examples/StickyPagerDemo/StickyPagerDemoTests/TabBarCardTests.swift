@@ -10,7 +10,7 @@ final class TabBarCardTests: XCTestCase {
         count: Int,
         rtl: Bool,
         largeText: Bool,
-        body: (SPTabBar, UICollectionView) throws -> Void
+        body: (TabBar, UICollectionView) throws -> Void
     ) throws {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let previous = scene.windows.first(where: \.isKeyWindow)
@@ -25,10 +25,10 @@ final class TabBarCardTests: XCTestCase {
         child.didMove(toParent: root)
         root.setOverrideTraitCollection(UITraitCollection(preferredContentSizeCategory:
             largeText ? .accessibilityExtraExtraExtraLarge : .large), forChild: child)
-        let bar = SPTabBar(frame: CGRect(x: 0, y: 120, width: 390, height: 80))
+        let bar = TabBar(frame: CGRect(x: 0, y: 120, width: 390, height: 80))
         bar.semanticContentAttribute = rtl ? .forceRightToLeft : .forceLeftToRight
         child.view.addSubview(bar)
-        bar.items = (0 ..< count).map { SPTabBarItem(title: "长标题专题频道 \($0)") }
+        bar.items = (0 ..< count).map { TabBarItem(title: "长标题专题频道 \($0)") }
         bar.setSelectedIndex(0, animated: false)
         let provider = DemoTabContentProvider()
         bar.contentDelegate = provider
@@ -112,7 +112,7 @@ final class TabBarCardTests: XCTestCase {
         window.layoutIfNeeded()
     }
 
-    private func checkCard(_ bar: SPTabBar, list: UICollectionView, compact: Bool) throws {
+    private func checkCard(_ bar: TabBar, list: UICollectionView, compact: Bool) throws {
         let height = bar.sizeThatFits(bar.bounds.size).height
         bar.frame.size.height = height
         bar.layoutIfNeeded()
@@ -153,8 +153,8 @@ final class TabBarCardTests: XCTestCase {
             for largeText in [false, true] {
                 try withBar(count: 13, rtl: rtl, largeText: largeText) { bar, list in
                     for (sizing, alignment): (
-                        SPTabBarLayoutConfiguration.ItemSizing,
-                        SPTabBarLayoutConfiguration.Alignment
+                        TabBarLayoutConfiguration.ItemSizing,
+                        TabBarLayoutConfiguration.Alignment
                     ) in [
                         (.balanced, .leading),
                         (.equal, .leading),
@@ -256,7 +256,7 @@ final class TabBarCardTests: XCTestCase {
                 pager.layout.tabBarSizing = .content(minimum: 44)
                 settle(window)
                 let originalHeight = pager.tabBar.bounds.height
-                for sizing: SPTabBarSizing in [
+                for sizing: TabBarSizing in [
                     .fixed(32),
                     .fixed(60),
                     .hidden,

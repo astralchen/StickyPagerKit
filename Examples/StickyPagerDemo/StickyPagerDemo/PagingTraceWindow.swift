@@ -59,7 +59,7 @@ final class PagingTraceWindow: UIWindow {
     }
 
     private func pagingView(in view: UIView) -> UIScrollView? {
-        if view.accessibilityIdentifier == "sp.pages" {
+        if view.accessibilityIdentifier == "pages" {
             return view as? UIScrollView
         }
         for child in view.subviews {

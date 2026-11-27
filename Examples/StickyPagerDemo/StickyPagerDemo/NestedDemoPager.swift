@@ -3,7 +3,7 @@ import StickyPagerKit
 
 /// 共用一个外层 Header 的两级标签；两层都沿用默认滚动绑定。
 @MainActor
-final class NestedDemoPager: SPPageViewController, SPPageViewControllerDataSource {
+final class NestedDemoPager: PageViewController, PageViewControllerDataSource {
     private let inner: Bool
     private var titles: [String] {
         inner ? ["长列表", "短列表", "空列表"] : ["专题", "其他"]
@@ -26,33 +26,33 @@ final class NestedDemoPager: SPPageViewController, SPPageViewControllerDataSourc
             }
             title = "双层分页"
             headerView = DemoHeaderView()
-            layout = SPPageLayout(headerHeight: 240)
+            layout = PageLayout(headerHeight: 240)
         }
         topBounceBehavior = .page
         dataSource = self
         reloadData()
     }
 
-    func numberOfPages(in pageViewController: SPPageViewController) -> Int {
+    func numberOfPages(in pageViewController: PageViewController) -> Int {
         titles.count
     }
 
     func pageViewController(
-        _ pageViewController: SPPageViewController,
+        _ pageViewController: PageViewController,
         identifierForPageAt index: Int
     ) -> AnyHashable {
         titles[index]
     }
 
     func pageViewController(
-        _ pageViewController: SPPageViewController,
+        _ pageViewController: PageViewController,
         tabBarItemAt index: Int
-    ) -> SPTabBarItem {
-        SPTabBarItem(title: titles[index])
+    ) -> TabBarItem {
+        TabBarItem(title: titles[index])
     }
 
     func pageViewController(
-        _ pageViewController: SPPageViewController,
+        _ pageViewController: PageViewController,
         viewControllerAt index: Int
     ) -> UIViewController {
         if !inner, index == 0 {

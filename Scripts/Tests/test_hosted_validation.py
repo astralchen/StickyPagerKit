@@ -31,7 +31,7 @@ class HostedValidationTests(unittest.TestCase):
             target = {
                 'BlueprintName': 'StickyPagerKitTests',
                 'TestBundlePath': '__TESTROOT__/Debug/StickyPagerKitTests.xctest',
-                'OnlyTestIdentifiers': ['SPUIKitEnvironmentTests'],
+                'OnlyTestIdentifiers': ['UIKitEnvironmentTests'],
                 'EnvironmentVariables': {
                     'DYLD_INSERT_LIBRARIES': '/tools/libMainThreadChecker.dylib:/tools/extra.dylib'},
                 'TestingEnvironmentVariables': {
@@ -47,7 +47,7 @@ class HostedValidationTests(unittest.TestCase):
                 sign.assert_called_once()
             result = plistlib.loads(output.read_bytes())['TestConfigurations'][0]['TestTargets'][0]
             self.assertEqual(source.read_bytes(), original)
-            self.assertEqual(result['OnlyTestIdentifiers'], ['SPUIKitEnvironmentTests'])
+            self.assertEqual(result['OnlyTestIdentifiers'], ['UIKitEnvironmentTests'])
             self.assertEqual(result['TestHostBundleIdentifier'], 'example.host')
             self.assertTrue(result['IsAppHostedTestBundle'])
             self.assertEqual(result['TestBundlePath'], '__TESTHOST__/PlugIns/StickyPagerKitTests.xctest')

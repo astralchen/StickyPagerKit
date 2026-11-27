@@ -37,6 +37,13 @@ def recording_started(log):
     return 'Ctrl-C to stop' in log
 
 
+def configure_profile_test(test_target, test, token):
+    test_target['OnlyTestIdentifiers'] = [f'TabBarColorAttributionTests/{test}']
+    test_target.pop('SkipTestIdentifiers', None)
+    for key in ('EnvironmentVariables', 'TestingEnvironmentVariables'):
+        test_target.setdefault(key, {}).update(SP_P5C2_HANDSHAKE='1', SP_P5C2_TOKEN=token)
+
+
 def profile(build, run, device, developer, template, test, platform='simulator'):
     environment = {**os.environ, 'DEVELOPER_DIR': str(developer)}
     sources = source_hashes()
@@ -66,11 +73,8 @@ def profile(build, run, device, developer, template, test, platform='simulator')
     configuration = replace_paths(configuration, [(str(host), str(frozen_host)),
                                                    (str(products), str(artifacts / 'Products'))])
     value = target(configuration)
-    value['OnlyTestIdentifiers'] = [f'SPTabBarColorAttributionTests/{test}']
-    value.pop('SkipTestIdentifiers', None)
     token = uuid.uuid4().hex
-    for key in ('EnvironmentVariables', 'TestingEnvironmentVariables'):
-        value.setdefault(key, {}).update(SP_P5C2_HANDSHAKE='1', SP_P5C2_TOKEN=token)
+    configure_profile_test(value, test, token)
     (artifacts / 'Hosted.xctestrun').write_bytes(plistlib.dumps(configuration))
     frozen = tree_hashes(artifacts)
     write(run / 'source-hashes.json', sources)

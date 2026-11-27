@@ -10,13 +10,13 @@
 | [SPButtonSingleColorSourceTests.swift](Fixtures/SPButtonSingleColorSourceTests.swift) | P5C4 独立 UIKit 单一颜色来源；记录高亮即时同步与清除 tint 后继承差异，解释 P5C5 的有限适用条件 | 同上 |
 | [profile_colors.py](Scripts/profile_colors.py) | P5C2 XCTest 握手后附加 Instruments 的手动采集入口；保留原失败边界，不承诺真机端到端可用 | 不参与正式脚本测试发现，不自动执行采集 |
 | [analyze_color_hitches.py](Scripts/analyze_color_hitches.py) | 独立真机诊断应用的历史 trace 离线核验；拒绝缺表、断连、不完整区间等无效证据 | 按需使用，非任意 trace 通用分析器 |
-| [脚本测试](Scripts/Tests) | 采集提示／断连检查 2 项，离线分析协议检查 7 项 | 独立发现运行，不混入 `Scripts/Tests` |
+| [脚本测试](Scripts/Tests) | XCTest 筛选与宿主环境、采集提示、断连检查共 3 项，离线分析协议检查 7 项 | 独立发现运行，不混入 `Scripts/Tests` |
 | [P5C3 协议](Historical/P5C3/protocol.json)／[分析器](Historical/P5C3/analyze.py) | 原实验协议与跨组分析逻辑的逐字副本 | 历史源码，不直接在归档目录执行 |
 | [P5C4 协议](Historical/P5C4/protocol.json)／[分析器](Historical/P5C4/analyze.py) | 分开内部表示、即时／自然／布局后模型和静态像素 | 同上 |
 
-[provenance.json](provenance.json) 保存原路径与归档前后 SHA-256。两个 Swift 夹具和历史协议／分析器逐字保留；采集脚本仅增加查找仓库正式 `Scripts` 模块的路径。原 `Validation/Results` 中的文件没有移动、删除或改写。历史文档中的旧源文件路径是当时的来源，按本表定位归档文件，不重写旧运行记录。
+[provenance.json](provenance.json) 保存原路径与归档前后 SHA-256。两个 Swift 夹具和历史协议／分析器逐字保留；采集脚本在归档时增加了正式 `Scripts` 模块的查找路径，随后随库测试更名更新了 XCTest 筛选器。原 `Validation/Results` 中的文件没有移动、删除或改写。历史文档中的旧源文件路径是当时的来源，按本表定位归档文件，不重写旧运行记录。
 
-默认 Package 仍由根 `Tests/StickyPagerKitTests` 发现测试，没有修改 `Package.swift`、Demo target 或 scheme。已提交的 `SPTabBarColorAttributionTests`、`SPTabBarColorSequenceTests`、`SPTabBarTintOrderingTests` 及 P5C5 正式回归继续留在原位置。
+默认 Package 仍由根 `Tests/StickyPagerKitTests` 发现测试，没有修改 `Package.swift`、Demo target 或 scheme。当前库测试包括 `TabBarColorAttributionTests`、`TabBarColorSequenceTests`、`TabBarTintOrderingTests` 及 P5C5 正式回归。
 
 ## 使用与协议边界
 
@@ -36,7 +36,7 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover \
 
 ## 独立 UIButton 夹具的重放边界
 
-这两个文件只依赖 UIKit／XCTest，不依赖 StickyPagerKit。若需要重放，应建立单独的、带应用宿主的 iOS XCTest 实验目标，只加入需要的夹具，保持主 actor、真实窗口和实际 Main Thread Checker 未加载的原前提；不重新加入本仓库默认库或 Demo target，不放宽颜色／状态／像素断言。归档没有提供已验证的新宿主工程或自动重放命令。
+这两个文件只依赖 UIKit／XCTest，不依赖 StickyPagerKit。若需要重放，应建立单独的、带应用宿主的 iOS XCTest 实验目标，加入需要的夹具及其使用的 `SPTestWindow`（归档提交 `3188a81` 中的 `Tests/StickyPagerKitTests/SPTestWindow.swift`），保持主 actor、真实窗口和实际 Main Thread Checker 未加载的原前提；不重新加入本仓库默认库或 Demo target，不放宽颜色／状态／像素断言。归档没有提供已验证的新宿主工程或自动重放命令。
 
 测试通过仅表示各干预方案内部的诊断子类与普通 UIButton 对照符合预期，跨方案等价性必须另外分析。事件次数不是 CPU／分配收益；自然回调不是系统合成器帧；静态 PNG 一致不是动态真实触摸验收。
 

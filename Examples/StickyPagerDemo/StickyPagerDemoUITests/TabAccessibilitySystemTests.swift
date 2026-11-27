@@ -106,20 +106,20 @@ final class TabAccessibilitySystemTests: XCTestCase {
             app.buttons["自定义卡片"].tap()
         }
         for index in 0 ... 2 {
-            XCTAssertEqual(app.buttons.matching(identifier: "sp.tab.\(index)").count, 1)
+            XCTAssertEqual(app.buttons.matching(identifier: "tab.\(index)").count, 1)
         }
         // 自定义卡片较宽，禁用项可能尚未创建 Cell；滚入视口后核对唯一入口。
-        let tabs = app.collectionViews["sp.tabBar.collection"]
-        let needsScroll = !app.buttons["sp.tab.3"].exists
+        let tabs = app.collectionViews["tabBar.collection"]
+        let needsScroll = !app.buttons["tab.3"].exists
         if needsScroll {
             tabs.swipeLeft()
         }
-        XCTAssertEqual(app.buttons.matching(identifier: "sp.tab.3").count, 1)
-        XCTAssertFalse(app.buttons["sp.tab.3"].isEnabled)
+        XCTAssertEqual(app.buttons.matching(identifier: "tab.3").count, 1)
+        XCTAssertFalse(app.buttons["tab.3"].isEnabled)
         if needsScroll {
             tabs.swipeRight()
-            XCTAssertTrue(app.buttons["sp.tab.0"].waitForExistence(timeout: 5))
-            XCTAssertEqual(app.buttons.matching(identifier: "sp.tab.1").count, 1)
+            XCTAssertTrue(app.buttons["tab.0"].waitForExistence(timeout: 5))
+            XCTAssertEqual(app.buttons.matching(identifier: "tab.1").count, 1)
         }
     }
 
@@ -149,7 +149,7 @@ final class TabAccessibilitySystemTests: XCTestCase {
         launchGallery(custom: custom)
         expect("motion", "0")
         XCTAssertGreaterThan(try XCTUnwrap(Int(value("scaleHosts") ?? "")), 0)
-        app.buttons["sp.tab.1"].tap()
+        app.buttons["tab.1"].tap()
         expect("commits", "1")
         expect("selected", "1")
         set(.motion, enabled: true)
@@ -161,7 +161,7 @@ final class TabAccessibilitySystemTests: XCTestCase {
         expect("commits", "1")
         if custom {
             // 屏幕外缓存允许延迟更新，但重新显示时必须立即遵守当前系统设置。
-            let tabs = app.collectionViews["sp.tabBar.collection"]
+            let tabs = app.collectionViews["tabBar.collection"]
             tabs.swipeLeft()
             expect("scaleHosts", "0")
             print("REDUCE_MOTION_SCROLLED_SNAPSHOT \(status.value ?? "nil")")
@@ -169,7 +169,7 @@ final class TabAccessibilitySystemTests: XCTestCase {
             expect("scaleHosts", "0")
             expect("commits", "1")
         }
-        app.buttons["sp.tab.0"].tap()
+        app.buttons["tab.0"].tap()
         expect("commits", "2")
         expect("selected", "0")
         capture("reduce-motion-on")
@@ -214,7 +214,7 @@ final class TabAccessibilitySystemTests: XCTestCase {
         print("TAB_STATE_RETURN \(status.value ?? "nil")")
         capture("spring-after-background")
         // 点击当前对齐的可见项，不假定自定义宽卡片的第零项仍在屏幕内。
-        app.buttons["sp.tab.\(resumedSelection)"].tap()
+        app.buttons["tab.\(resumedSelection)"].tap()
         expect("selected", resumedSelection)
         // 重复点击仍按现有用户选择回调契约提交一次。
         expect("commits", "1")
@@ -239,9 +239,9 @@ final class TabAccessibilitySystemTests: XCTestCase {
         expect("hasFocus", "1")
         expect("commits", "0")
         capture("voiceover-ready-before-first-touch")
-        let target = app.buttons["sp.tab.1"]
+        let target = app.buttons["tab.1"]
         target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        expect("focus", "sp.tab.1")
+        expect("focus", "tab.1")
         expect("commits", "0")
         target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).doubleTap()
         if let mutation {
@@ -250,9 +250,9 @@ final class TabAccessibilitySystemTests: XCTestCase {
         }
         expect("selected", "1")
         expect("commits", "1")
-        expect("focus", "sp.tab.1")
+        expect("focus", "tab.1")
         app.swipeRight()
-        expect("focus", "sp.tab.2")
+        expect("focus", "tab.2")
         expect("commits", "1")
         capture("voiceover-focused-next-tab")
     }
@@ -261,10 +261,10 @@ final class TabAccessibilitySystemTests: XCTestCase {
         expect("mutation", mutation)
         expect("commits", "1")
         if mutation == "rename" {
-            XCTAssertEqual(app.buttons["sp.tab.1"].label, "更新后的收藏")
-            XCTAssertEqual(app.buttons["sp.tab.1"].value as? String, "23")
+            XCTAssertEqual(app.buttons["tab.1"].label, "更新后的收藏")
+            XCTAssertEqual(app.buttons["tab.1"].value as? String, "23")
         } else if mutation == "disable" {
-            let item = app.buttons["sp.tab.1"]
+            let item = app.buttons["tab.1"]
             XCTAssertFalse(item.isEnabled)
             item.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             item.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).doubleTap()
@@ -277,7 +277,7 @@ final class TabAccessibilitySystemTests: XCTestCase {
             expect("selectedTitle", "收藏")
         } else if mutation == "scale" {
             expect("scaleHosts", "0")
-            XCTAssertEqual(app.buttons.matching(identifier: "sp.tab.1").count, 1)
+            XCTAssertEqual(app.buttons.matching(identifier: "tab.1").count, 1)
         }
         // 不规定删除或重排后系统必须保持原焦点；真实导航后不得继续指向脱离窗口的旧控件。
         app.swipeRight()

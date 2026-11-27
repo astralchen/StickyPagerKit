@@ -4,7 +4,7 @@ import StickyPagerKit
 /// 两个 Demo 共用的频道栏操作；业务菜单与框架布局配置分开。
 @MainActor
 enum DemoTabBarAccessories {
-    static func install(on bar: SPTabBar, owner: UIViewController, leading: Bool, trailing: Bool) {
+    static func install(on bar: TabBar, owner: UIViewController, leading: Bool, trailing: Bool) {
         if leading {
             let search = button(symbol: "magnifyingglass", label: "搜索频道", identifier: "demo.accessory.search")
             search.addAction(UIAction { [weak owner] _ in
@@ -46,7 +46,7 @@ enum DemoTabBarAccessories {
         }
     }
 
-    static func menu(for bar: SPTabBar, owner: UIViewController) -> UIMenu {
+    static func menu(for bar: TabBar, owner: UIViewController) -> UIMenu {
         UIMenu(title: "留白与附件", children: [
             UIMenu(title: "内容留白", children: [
                 insetAction("无留白", .zero, bar),
@@ -102,13 +102,13 @@ enum DemoTabBarAccessories {
         return button
     }
 
-    private static func insetAction(_ title: String, _ insets: NSDirectionalEdgeInsets, _ bar: SPTabBar) -> UIAction {
+    private static func insetAction(_ title: String, _ insets: NSDirectionalEdgeInsets, _ bar: TabBar) -> UIAction {
         UIAction(title: title) { [weak bar] _ in bar?.layoutConfiguration.contentInsets = insets }
     }
 
     private static func accessoryAction(
         _ title: String,
-        _ bar: SPTabBar,
+        _ bar: TabBar,
         _ owner: UIViewController,
         _ leading: Bool,
         _ trailing: Bool

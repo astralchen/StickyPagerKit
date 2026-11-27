@@ -239,7 +239,7 @@ struct StickyPagerDemoTests {
 
     @Test func minimalDataSourceCreatesIndependentPages() throws {
         let integration = MinimalIntegration()
-        let pager = SPPageViewController()
+        let pager = PageViewController()
         #expect(integration.numberOfPages(in: pager) == 2)
         #expect(integration.pageViewController(pager, identifierForPageAt: 0) == AnyHashable("first"))
         #expect(integration.pageViewController(pager, identifierForPageAt: 1) == AnyHashable("second"))
@@ -338,7 +338,7 @@ struct StickyPagerDemoTests {
     @Test func poppingMinimalIntegrationReleasesControllerTree() async throws {
         let navigation = UINavigationController(rootViewController: UIViewController())
         weak var releasedIntegration: MinimalIntegration?
-        weak var releasedPager: SPPageViewController?
+        weak var releasedPager: PageViewController?
         weak var releasedPage: UIViewController?
         weak var releasedScroll: UIScrollView?
         weak var releasedHeader: UIView?
@@ -372,9 +372,9 @@ struct StickyPagerDemoTests {
         }
     }
 
-    private func pager(in integration: MinimalIntegration) throws -> SPPageViewController {
+    private func pager(in integration: MinimalIntegration) throws -> PageViewController {
         integration.loadViewIfNeeded()
-        return try #require(integration.children.compactMap { $0 as? SPPageViewController }.first)
+        return try #require(integration.children.compactMap { $0 as? PageViewController }.first)
     }
 
     private func withWindow(root: UIViewController, body: (UIWindow) async throws -> Void) async throws {

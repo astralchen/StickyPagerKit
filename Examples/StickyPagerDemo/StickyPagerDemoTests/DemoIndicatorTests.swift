@@ -19,20 +19,20 @@ final class DemoIndicatorTests: XCTestCase {
             window.isHidden = true
             previous?.makeKey()
         }
-        let bar = SPTabBar(frame: CGRect(x: 0, y: 120, width: 390, height: 60))
+        let bar = TabBar(frame: CGRect(x: 0, y: 120, width: 390, height: 60))
         window.rootViewController!.view.addSubview(bar)
-        bar.items = [SPTabBarItem(title: "推荐"), SPTabBarItem(title: "编辑精选与深度阅读")]
+        bar.items = [TabBarItem(title: "推荐"), TabBarItem(title: "编辑精选与深度阅读")]
         let provider = DemoIndicatorProvider()
         let renderer = DemoIndicatorView()
         bar.indicatorStyle = .custom
         bar.indicatorLayoutDelegate = provider
         bar.indicatorView = renderer
-        bar.standardAppearance.indicatorLayout = SPTabBarIndicatorLayout()
+        bar.standardAppearance.indicatorLayout = TabBarIndicatorLayout()
         bar.setSelectedIndex(0, animated: false)
         window.layoutIfNeeded()
         bar.layoutIfNeeded()
         let gradient = try XCTUnwrap(renderer.layer.sublayers?.compactMap { $0 as? CAGradientLayer }.first)
-        for radius: SPTabBarIndicatorLayout.CornerRadius in [.automatic, .fixed(0), .fixed(1), .fixed(99), .automatic] {
+        for radius: TabBarIndicatorLayout.CornerRadius in [.automatic, .fixed(0), .fixed(1), .fixed(99), .automatic] {
             bar.standardAppearance.indicatorLayout?.cornerRadius = radius
             for progress: CGFloat in [0, 0.4, 1, 0] {
                 bar.setTransitionProgress(from: 0, to: 1, progress: progress)

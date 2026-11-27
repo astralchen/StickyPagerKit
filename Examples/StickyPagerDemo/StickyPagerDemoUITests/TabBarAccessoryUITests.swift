@@ -64,7 +64,7 @@ final class TabBarAccessoryUITests: XCTestCase {
         launch(["--open-gallery"] + (rtl ? ["--rtl"] : []) + extra)
         let search = app.buttons["demo.accessory.search"]
         let more = app.buttons["demo.accessory.more"]
-        let collection = app.collectionViews["sp.tabBar.collection"]
+        let collection = app.collectionViews["tabBar.collection"]
         XCTAssertTrue(search.isHittable)
         XCTAssertTrue(more.isHittable)
         XCTAssertEqual(search.label, "搜索频道")
@@ -75,7 +75,7 @@ final class TabBarAccessoryUITests: XCTestCase {
         } else {
             XCTAssertLessThan(a.minX, b.minX)
         }
-        let selected = app.buttons["sp.tab.0"]
+        let selected = app.buttons["tab.0"]
         XCTAssertTrue(selected.exists)
         XCTAssertGreaterThan(selected.frame.intersection(collection.frame).width, 20)
         capture("首端")
@@ -115,7 +115,7 @@ final class TabBarAccessoryUITests: XCTestCase {
             "-UIPreferredContentSizeCategoryName",
             "UICTContentSizeCategoryAccessibilityXXXL"
         ])
-        let collection = app.collectionViews["sp.tabBar.collection"]
+        let collection = app.collectionViews["tabBar.collection"]
         let search = app.buttons["demo.accessory.search"], more = app.buttons["demo.accessory.more"]
         XCTAssertTrue(search.isHittable)
         XCTAssertTrue(more.isHittable)
@@ -123,7 +123,7 @@ final class TabBarAccessoryUITests: XCTestCase {
         capture("窄栏辅助字号")
         drag(collection, forward: true, rtl: false)
         rotate(to: .landscapeLeft)
-        let host = app.otherElements["sp.tabBar.leadingAccessory"]
+        let host = app.otherElements["tabBar.leadingAccessory"]
         XCTAssertTrue(host.waitForExistence(timeout: 3))
         let visible = search.frame.intersection(host.frame).intersection(app.windows.firstMatch.frame)
         XCTAssertFalse(visible.isEmpty)
@@ -149,7 +149,7 @@ final class TabBarAccessoryUITests: XCTestCase {
         XCTAssertTrue(second.waitForExistence(timeout: 3))
         second.tap()
         expect { (self.app.staticTexts["demo.status"].value as? String ?? "").contains("page=list") }
-        let collection = app.collectionViews["sp.tabBar.collection"]
+        let collection = app.collectionViews["tabBar.collection"]
         let old = collection.frame.height
         func changeHeight() {
             app.buttons["demo.pages"].tap()

@@ -3,12 +3,12 @@ import StickyPagerKit
 
 /// 同一组预设可用于独立标签栏和分页容器。
 @MainActor
-final class DemoIndicatorProvider: SPTabBarIndicatorLayoutDelegate {
+final class DemoIndicatorProvider: TabBarIndicatorLayoutDelegate {
     weak var contentProvider: DemoTabContentProvider?
-    private var requestedStyle: SPTabBar.IndicatorStyle?
+    private var requestedStyle: TabBar.IndicatorStyle?
 
     /// 自动模式下卡片只用边框表达选择，文字使用下划线；显式选择的样式跨内容切换保留。
-    func updateContentStyle(on bar: SPTabBar) {
+    func updateContentStyle(on bar: TabBar) {
         let usesCustomContent = bar.contentStyle == .custom && contentProvider != nil
         let style = requestedStyle ??
             (usesCustomContent && contentProvider?.usesCompactContent == false ? .none : .underline)
@@ -25,20 +25,20 @@ final class DemoIndicatorProvider: SPTabBarIndicatorLayoutDelegate {
         }
     }
 
-    func selectStyle(_ style: SPTabBar.IndicatorStyle, on bar: SPTabBar) {
+    func selectStyle(_ style: TabBar.IndicatorStyle, on bar: TabBar) {
         reset(bar)
         requestedStyle = style
         bar.standardAppearance.indicatorLayout = nil
         updateContentStyle(on: bar)
     }
 
-    func useAutomaticStyle(on bar: SPTabBar) {
+    func useAutomaticStyle(on bar: TabBar) {
         reset(bar)
         requestedStyle = nil
         updateContentStyle(on: bar)
     }
 
-    func menu(for bar: SPTabBar) -> UIMenu {
+    func menu(for bar: TabBar) -> UIMenu {
         UIMenu(title: "指示器", children: [
             UIAction(title: "自动匹配内容") { [weak bar] _ in
                 guard let bar else {
@@ -66,7 +66,7 @@ final class DemoIndicatorProvider: SPTabBarIndicatorLayoutDelegate {
                     return
                 }
                 self.reset(bar)
-                var layout = SPTabBarIndicatorLayout()
+                var layout = TabBarIndicatorLayout()
                 layout.width = .fixed(24)
                 layout.height = 4
                 layout.verticalAlignment = .top
@@ -77,7 +77,7 @@ final class DemoIndicatorProvider: SPTabBarIndicatorLayoutDelegate {
                     return
                 }
                 self.reset(bar)
-                var layout = SPTabBarIndicatorLayout()
+                var layout = TabBarIndicatorLayout()
                 layout.reference = .content
                 layout.height = 3
                 layout.verticalAlignment = .bottom
@@ -89,7 +89,7 @@ final class DemoIndicatorProvider: SPTabBarIndicatorLayoutDelegate {
                     return
                 }
                 self.reset(bar)
-                var layout = SPTabBarIndicatorLayout()
+                var layout = TabBarIndicatorLayout()
                 layout.reference = .content
                 layout.horizontalInset = -6
                 layout.verticalInset = -3
@@ -103,7 +103,7 @@ final class DemoIndicatorProvider: SPTabBarIndicatorLayoutDelegate {
                     return
                 }
                 self.reset(bar)
-                var layout = SPTabBarIndicatorLayout()
+                var layout = TabBarIndicatorLayout()
                 layout.placement = .foreground
                 bar.standardAppearance.indicatorLayout = layout
                 self.requestedStyle = .custom
@@ -116,8 +116,8 @@ final class DemoIndicatorProvider: SPTabBarIndicatorLayoutDelegate {
 
     private func radiusAction(
         _ title: String,
-        radius: SPTabBarIndicatorLayout.CornerRadius,
-        bar: SPTabBar
+        radius: TabBarIndicatorLayout.CornerRadius,
+        bar: TabBar
     ) -> UIAction {
         UIAction(title: title) { [weak bar] _ in
             guard let bar else {
@@ -130,7 +130,7 @@ final class DemoIndicatorProvider: SPTabBarIndicatorLayoutDelegate {
         }
     }
 
-    private func action(_ title: String, bar: SPTabBar, style: SPTabBar.IndicatorStyle) -> UIAction {
+    private func action(_ title: String, bar: TabBar, style: TabBar.IndicatorStyle) -> UIAction {
         UIAction(title: title) { [weak bar] _ in
             guard let bar else {
                 return
@@ -139,7 +139,7 @@ final class DemoIndicatorProvider: SPTabBarIndicatorLayoutDelegate {
         }
     }
 
-    private func reset(_ bar: SPTabBar) {
+    private func reset(_ bar: TabBar) {
         requestedStyle = .underline
         bar.indicatorStyle = .underline
         bar.indicatorLayoutDelegate = nil
@@ -149,7 +149,7 @@ final class DemoIndicatorProvider: SPTabBarIndicatorLayoutDelegate {
         updateContentStyle(on: bar)
     }
 
-    func tabBar(_ tabBar: SPTabBar, indicatorFrameFor context: SPTabBarIndicatorLayoutContext) -> CGRect? {
+    func tabBar(_ tabBar: TabBar, indicatorFrameFor context: TabBarIndicatorLayoutContext) -> CGRect? {
         if requestedStyle != .custom, tabBar.contentStyle == .custom, let contentProvider {
             guard context.layout.reference != .item else {
                 return nil
@@ -185,7 +185,7 @@ final class DemoIndicatorProvider: SPTabBarIndicatorLayoutDelegate {
 }
 
 @MainActor
-final class DemoIndicatorView: SPTabBarIndicatorView {
+final class DemoIndicatorView: TabBarIndicatorView {
     private let gradient = CAGradientLayer()
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -198,7 +198,7 @@ final class DemoIndicatorView: SPTabBarIndicatorView {
         fatalError("请使用 init(frame:)")
     }
 
-    override func update(_ state: SPTabBarIndicatorState) {
+    override func update(_ state: TabBarIndicatorState) {
         backgroundColor = .clear
         CATransaction.begin()
         CATransaction.setDisableActions(true)
