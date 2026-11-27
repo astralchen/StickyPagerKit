@@ -125,7 +125,7 @@ final class SPTopBounceTests: XCTestCase {
 
     func testPolicyPrecedenceAndUnknownIdentifierDoNotLoadPages() {
         mount()
-        XCTAssertEqual(pager.topBounceBehavior, .container)
+        XCTAssertEqual(pager.topBounceBehavior, .automatic)
         XCTAssertEqual(pager.effectiveTopBounceBehavior, .container)
         source.behaviors[0] = .page
         pager.reloadData()
@@ -168,6 +168,37 @@ final class SPTopBounceTests: XCTestCase {
         source.behaviors = [:]
         pager.reloadData()
         pager.setSelectedIndex(0, animated: false)
+        XCTAssertEqual(pager.effectiveTopBounceBehavior, .page)
+    }
+
+    func testAutomaticBounceFollowsHeaderAndRespectsPageOverrides() throws {
+        mount(header: false)
+        let binding = try XCTUnwrap(pager.currentRecord?.binding)
+        XCTAssertEqual(pager.effectiveTopBounceBehavior, .page)
+        binding.scrollView.contentOffset.y = -60 - binding.scrollView.adjustedContentInset.top
+        XCTAssertEqual(binding.position, -60, accuracy: 0.01)
+        let pan = BouncePan()
+        pan.send(pager, state: .began)
+        pan.send(pager, state: .changed, y: 180)
+        XCTAssertEqual(pager.topBounce.displacement, 0)
+        pan.send(pager, state: .ended)
+
+        pager.topBounceBehavior = .container
+        source.behaviors[0] = .automatic
+        pager.reloadData()
+        XCTAssertEqual(pager.effectiveTopBounceBehavior, .page)
+        pager.headerViewController = UIViewController()
+        XCTAssertEqual(pager.effectiveTopBounceBehavior, .container)
+        pager.setTopBounceBehavior(.page, forPageIdentifier: 0)
+        XCTAssertEqual(pager.effectiveTopBounceBehavior, .page)
+        pager.setTopBounceBehavior(nil, forPageIdentifier: 0)
+        XCTAssertEqual(pager.effectiveTopBounceBehavior, .container)
+        pager.headerViewController = nil
+        XCTAssertEqual(pager.effectiveTopBounceBehavior, .page)
+        source.behaviors = [:]
+        pager.reloadData()
+        XCTAssertEqual(pager.effectiveTopBounceBehavior, .container)
+        pager.topBounceBehavior = .automatic
         XCTAssertEqual(pager.effectiveTopBounceBehavior, .page)
     }
 

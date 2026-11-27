@@ -26,6 +26,12 @@ final class HeaderlessPagerTests: XCTestCase {
         XCTAssertTrue(table.cells.firstMatch.waitForExistence(timeout: 5))
         assertFullSize()
         XCTAssertEqual(table.cells.firstMatch.frame.minY, tabs.frame.maxY, accuracy: 1)
+        // 未显式配置回弹时，真实下拉仍能触发列表自己的 UIRefreshControl。
+        table.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)).press(
+            forDuration: 0.1,
+            thenDragTo: table.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95))
+        )
+        XCTAssertTrue(table.staticTexts["原生 UITableView · 已刷新 1 次"].firstMatch.waitForExistence(timeout: 5))
         table.swipeUp()
         assertFullSize()
         XCTAssertEqual(tabs.frame.minY, app.navigationBars.firstMatch.frame.maxY, accuracy: 1)

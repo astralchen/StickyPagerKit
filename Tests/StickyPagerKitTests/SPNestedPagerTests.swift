@@ -302,6 +302,8 @@ final class SPNestedPagerTests: XCTestCase {
             scrollTo(range - 20)
             XCTAssertEqual(outer.collapseOffset, range - 20, accuracy: 0.5)
             checkBars()
+            outer.headerView = nil
+            XCTAssertEqual(inner.effectiveTopBounceBehavior, .page)
         }
     }
 }

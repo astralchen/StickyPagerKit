@@ -55,9 +55,11 @@ final class TopBounceGestureTests: XCTestCase {
             }
             let containerMode = menuOption("容器回弹")
             let pageMode = menuOption("页面回弹")
-            XCTAssertEqual(modeButton.label, "容器回弹")
+            let automaticMode = menuOption("自动回弹")
+            XCTAssertEqual(modeButton.label, "自动回弹")
             modeButton.tap()
-            XCTAssertTrue(containerMode.isSelected)
+            XCTAssertTrue(automaticMode.isSelected)
+            XCTAssertFalse(containerMode.isSelected)
             XCTAssertFalse(pageMode.isSelected)
             pageMode.tap()
             XCTAssertEqual(modeButton.label, "页面回弹")

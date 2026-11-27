@@ -20,8 +20,8 @@ open class SPPageViewController: UIViewController, UIScrollViewDelegate, UIGestu
         }
     }
 
-    /// 默认由容器整体回弹。当前拖动／回位结束后应用新值；页面可覆盖该默认值。
-    public var topBounceBehavior: SPTopBounceBehavior = .container
+    /// 默认按 Header 的有无决定顶部回弹归属。页面可覆盖此配置，新值在下次拖动时生效。
+    public var topBounceBehavior: SPTopBounceBehavior = .automatic
 
     /// 设置有效快照中页面的运行时覆盖；nil 清除覆盖。未知标识忽略，不加载页面。
     public func setTopBounceBehavior(_ behavior: SPTopBounceBehavior?, forPageIdentifier identifier: AnyHashable) {
@@ -29,7 +29,18 @@ open class SPPageViewController: UIViewController, UIScrollViewDelegate, UIGestu
     }
 
     internal var effectiveTopBounceBehavior: SPTopBounceBehavior {
-        currentRecord.flatMap { store.topBounceBehavior(for: $0.identifier) } ?? topBounceBehavior
+        let behavior = currentRecord.flatMap { store.topBounceBehavior(for: $0.identifier) } ?? topBounceBehavior
+        return behavior == .automatic ? automaticTopBounceBehavior : behavior
+    }
+
+    private var automaticTopBounceBehavior: SPTopBounceBehavior {
+        if storedHeaderView != nil || storedHeaderController != nil {
+            return .container
+        }
+        if pageLayout.sharedHeader != nil, let outer = parent as? SPPageViewController {
+            return outer.automaticTopBounceBehavior
+        }
+        return .page
     }
 
     internal let bounceContentView = SPBounceContentView()

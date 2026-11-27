@@ -6,6 +6,13 @@
 
 阶段导航：[SPTabBar P0～P4 契约与验收索引](SPTabBar-Contract-Acceptance.md)；[P5C2～P5C4 实验归档](Experiments/P5C2-P5C4/README.md)。历史节中的旧文件路径和当时提交状态保持原样，迁移后的文件位置见归档来源清单。
 
+## 2026-11-27 无 Header 时的自动顶部回弹
+
+iPhone 18 Pro、iOS 27.2 Simulator、Debug 上，34 项聚焦库测试与 3 项 Demo UI 测试全部通过。两次测试均无跳过，源码指纹一致，布局反馈循环、appearance 不平衡、不兼容内容替换和约束冲突均为 0。本次未运行全量测试，也未覆盖真机、iPad、iOS 15 和 Release。
+
+- 库测试覆盖无 Header 时容器位移为 0、列表可原生越界，以及运行时增删 Header、共享外层 Header 和逐页回弹配置优先级。[库测试摘要](Results/automatic-header-bounce-library/summary.json)
+- 无 Header 演示页的真实下拉触发了一次原生列表刷新；滚动和切页后，标签栏仍与导航栏下缘对齐。有 Header 的长列表在自动模式下容器位移峰值为 89.5 pt，切到“页面回弹”后容器位移峰值为 0，列表越界峰值为 112.3 pt。[Demo UI 摘要](Results/automatic-header-bounce-ui/summary.json)
+
 ## 2026-11-27 连续切页 96 次的 UIKit 布局反馈循环
 
 在 iPhone 18 Pro、iOS 27.2 Simulator、Debug 的 UIKit application host 上，原始同步用例覆盖 LTR／RTL、两种标签尺寸来源、两种内容高度和六个栏高。每种组合连续切换到页 1 再返回页 0，共 96 次。移除了上一阶段在组合之间加入的等待。修复前后均保留原有几何、缓存位置和标签尺寸断言。
