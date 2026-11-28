@@ -13,29 +13,86 @@ struct StickyPagerDemoTests {
             pager.setSelectedIndex(10, animated: false)
             await settle(window)
             pager.setSelectedIndex(11, animated: true)
-            let page = try #require(pager.children.compactMap { $0 as? DemoCompositional }.first)
-            let collection = try #require(page.collectionView)
-            let path = IndexPath(item: 0, section: 0)
-            let deadline = Date(timeIntervalSinceNow: 2)
-            var samples: [(progress: CGFloat, y: CGFloat)] = []
-            repeat {
-                let frame = collection.convert(collection.bounds, to: window)
-                let progress = frame.intersection(window.bounds).width / frame.width
-                if progress > 0, let card = collection.cellForItem(at: path) {
-                    samples.append((progress, card.convert(card.bounds, to: window).minY))
+            try await checkCompositionalEntry(in: pager, window: window) { pager.selectedIndex == 11 }
+        }
+    }
+
+    private func checkCompositionalEntry(
+        in pager: UIViewController,
+        window: UIWindow,
+        selected: () -> Bool
+    ) async throws {
+        let page = try #require(pager.children.compactMap { $0 as? DemoCompositional }.first)
+        let collection = try #require(page.collectionView)
+        let path = IndexPath(item: 0, section: 0)
+        let deadline = Date(timeIntervalSinceNow: 2)
+        var samples: [(progress: CGFloat, y: CGFloat)] = []
+        repeat {
+            let frame = collection.convert(collection.bounds, to: window)
+            let progress = frame.intersection(window.bounds).width / frame.width
+            if progress > 0, let card = collection.cellForItem(at: path) {
+                samples.append((progress, card.convert(card.bounds, to: window).minY))
+            }
+            try await Task.sleep(nanoseconds: 8_000_000)
+        } while !selected() && Date() < deadline
+        try #require(selected())
+        try #require(samples.contains { $0.progress > 0 && $0.progress < 0.5 })
+        try #require(samples.contains { $0.progress >= 0.5 && $0.progress < 1 })
+        await settle(window)
+        let card = try #require(collection.cellForItem(at: path))
+        let finalY = card.convert(card.bounds, to: window).minY
+        let deviation = try #require(samples.map { abs($0.y - finalY) }.max())
+        print("组合布局切入采样 \(samples.count) 次，卡片最终 y = \(finalY)，最大纵向偏差 \(deviation) pt")
+        #expect(deviation <= 1)
+        #expect(abs(collection.contentOffset.y + collection.adjustedContentInset.top) <= 1)
+    }
+
+    @Test func tabPageDemosOpenEveryStandardChild() async throws {
+        let original = DemoPager()
+        original.loadViewIfNeeded()
+        let count = original.numberOfPages(in: original)
+        #expect(count == 13)
+        for nested in [false, true] {
+            let demo = TabPageDemo(nested: nested)
+            try await withWindow(root: UINavigationController(rootViewController: demo)) { window in
+                let root = try #require(demo.children.first as? TabPageViewController)
+                for topic in 0 ..< (nested ? 2 : 1) {
+                    let tabs: TabPageViewController
+                    if nested {
+                        root.setSelectedIndex(topic, animated: false)
+                        tabs = try #require(root.selectedViewController as? TabPageViewController)
+                    } else {
+                        tabs = root
+                    }
+                    let bar = try #require(tabs.bars.first)
+                    let prefix = nested ? (topic == 0 ? "A " : "B ") : ""
+                    #expect(Set(bar.items.compactMap(\.title)).count == bar.items.count)
+                    for index in 0 ..< count {
+                        let title = try #require(original.pageViewController(original, tabBarItemAt: index).title)
+                        let target = try #require(bar.items.firstIndex { $0.title == prefix + title })
+                        let originalID = original.pageViewController(original, identifierForPageAt: index)
+                        #expect(tabs.dataSource?.pageViewController(tabs, identifierForPageAt: target) == originalID)
+                        if originalID == AnyHashable("compositional") {
+                            await settle(window)
+                            tabs.setSelectedIndex(target, animated: true)
+                            try await checkCompositionalEntry(in: tabs, window: window) { tabs.selectedIndex == target }
+                        } else {
+                            tabs.setSelectedIndex(target, animated: false)
+                        }
+                        window.layoutIfNeeded()
+                        let actual = try #require(tabs.selectedViewController)
+                        let expected = original.pageViewController(original, viewControllerAt: index)
+                        #expect(type(of: actual) == type(of: expected))
+                        #expect(actual.parent === tabs)
+                        #expect(actual.view.window === window)
+                        #expect((actual as? DemoList)?.count == (expected as? DemoList)?.count)
+                        if let secondary = tabs.bars.dropFirst().first {
+                            #expect(secondary.selectedIndex == target)
+                            #expect(secondary.items[target].title == "前往" + title)
+                        }
+                    }
                 }
-                try await Task.sleep(nanoseconds: 8_000_000)
-            } while pager.selectedIndex != 11 && Date() < deadline
-            try #require(pager.selectedIndex == 11)
-            try #require(samples.contains { $0.progress > 0 && $0.progress < 0.5 })
-            try #require(samples.contains { $0.progress >= 0.5 && $0.progress < 1 })
-            await settle(window)
-            let card = try #require(collection.cellForItem(at: path))
-            let finalY = card.convert(card.bounds, to: window).minY
-            let deviation = try #require(samples.map { abs($0.y - finalY) }.max())
-            print("组合布局切入采样 \(samples.count) 次，卡片最终 y = \(finalY)，最大纵向偏差 \(deviation) pt")
-            #expect(deviation <= 1)
-            #expect(abs(collection.contentOffset.y + collection.adjustedContentInset.top) <= 1)
+            }
         }
     }
 

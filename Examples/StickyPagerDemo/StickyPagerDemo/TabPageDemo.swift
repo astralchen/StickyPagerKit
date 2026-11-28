@@ -86,12 +86,13 @@ final class TabPageDemo: UIViewController {
         root.view.semanticContentAttribute = outerDirection
         view.insertSubview(root.view, belowSubview: customHost)
         root.didMove(toParent: self)
-        let names = nested ? ["专题 A", "专题 B"] : ["长列表", "短列表", "普通页", "回弹"]
-        let source = DemoPageSource(names: names) { [weak self] index in
-            guard let self else {
-                return UIViewController()
+        let source: DemoPageSource
+        if nested {
+            source = DemoPageSource(items: ["专题 A", "专题 B"].map { ($0, $0) }) { [weak self] index in
+                self?.makeInner(section: index) ?? UIViewController()
             }
-            return nested ? makeInner(section: index) : leaf(index, prefix: "single")
+        } else {
+            source = contentSource(prefix: "single")
         }
         models.append(source)
         if let tabs = root as? TabPageViewController {
@@ -113,17 +114,7 @@ final class TabPageDemo: UIViewController {
         let inner: UIViewController = mode == .stickyInner ? PageViewController() : TabPageViewController()
         let name = section == 0 ? "A" : "B"
         inner.view.semanticContentAttribute = innerDirection
-        // 空列表保留在末端，用于验证内层到边界后的手势交接。
-        var pages: [(title: String, listIndex: Int?)] = [("长列表", 0), ("短列表", 1), ("空列表", 2)]
-        if mode == .tabs {
-            pages.insert(("回弹", nil), at: 2)
-        }
-        let source = DemoPageSource(names: pages.map { name + " " + $0.title }) { [weak self] index in
-            guard let listIndex = pages[index].listIndex else {
-                return BounceDemoPage(index: 2, showsBounceSwitch: true)
-            }
-            return self?.leaf(listIndex, prefix: name) ?? UIViewController()
-        }
+        let source = contentSource(prefix: name, section: section)
         models.append(source)
         if let tabs = inner as? TabPageViewController {
             // 先准备内页；共享标题在父层提交这个内层分页器后挂载。
@@ -152,13 +143,39 @@ final class TabPageDemo: UIViewController {
         controller.layout = PageLayout(headerHeight: 220)
     }
 
-    private func leaf(_ index: Int, prefix: String) -> UIViewController {
-        if !nested, index == 3 {
-            return BounceDemoPage(index: 2, showsBounceSwitch: true)
+    private func contentSource(prefix: String, section: Int? = nil) -> DemoPageSource {
+        let firstPages: [DemoContentPage] = nested ? [.longList, .short, .bounce] : [.longList, .short, .plain, .bounce]
+        let pages: [DemoContentPage]
+        if nested, mode == .stickyInner {
+            pages = [.longList, .short, .empty]
+        } else {
+            // 嵌套示例将空列表放在末页，便于在正文上验证向外层交接。
+            let lastPages: [DemoContentPage] = nested ? [.empty] : []
+            pages = firstPages + DemoContentPage.standard.filter { !firstPages.contains($0) && !lastPages.contains($0) }
+                + lastPages
         }
-        let page: UIViewController = !nested && index == 2 ? DemoPlain() : DemoList(count: [100, 3, 0][index])
-        page.view.accessibilityIdentifier = "tabpage." + prefix + "." + String(index)
-        return page
+        let items = pages.map { ($0.rawValue, nested ? prefix + " " + $0.title : $0.title) }
+        let originalPages: [DemoContentPage] = [.longList, .short, nested ? .empty : .plain]
+        return DemoPageSource(items: items) { [weak self] index in
+            let content = pages[index]
+            let page = content.makeViewController()
+            // 保留原示例用于手势及显示帧采样的标识。
+            if let listIndex = originalPages.firstIndex(of: content) {
+                page.view.accessibilityIdentifier = "tabpage.\(prefix).\(listIndex)"
+            }
+            if let section, let asyncPage = page as? DemoAsync {
+                asyncPage.onReplace = { [weak self, weak asyncPage] in
+                    guard let outer = self?.pager as? PageViewController, outer.selectedIndex == section,
+                          let inner = asyncPage?.parent as? TabPageViewController,
+                          let asyncPage, inner.selectedViewController === asyncPage,
+                          inner.parent === outer else {
+                        return
+                    }
+                    outer.rediscoverScrollView(forPageAt: section)
+                }
+            }
+            return page
+        }
     }
 
     private func directionMenu(inner: Bool) -> UIMenu {
@@ -246,24 +263,24 @@ TabPageViewControllerDelegate {
         didSelect?()
     }
 
-    let names: [String]
+    let items: [(id: String, title: String)]
     let makePage: (Int) -> UIViewController
     weak var alternate: TabBar?
 
-    init(names: [String], makePage: @escaping (Int) -> UIViewController) {
-        self.names = names
+    init(items: [(id: String, title: String)], makePage: @escaping (Int) -> UIViewController) {
+        self.items = items
         self.makePage = makePage
     }
 
     func numberOfPages(in pageViewController: PageViewController) -> Int {
-        names.count
+        items.count
     }
 
     func pageViewController(
         _ pageViewController: PageViewController,
         identifierForPageAt index: Int
     ) -> AnyHashable {
-        names[index]
+        items[index].id
     }
 
     func pageViewController(
@@ -277,18 +294,18 @@ TabPageViewControllerDelegate {
         _ pageViewController: PageViewController,
         tabBarItemAt index: Int
     ) -> TabBarItem {
-        TabBarItem(title: names[index])
+        TabBarItem(title: items[index].title)
     }
 
     func numberOfPages(in pageViewController: TabPageViewController) -> Int {
-        names.count
+        items.count
     }
 
     func pageViewController(
         _ pageViewController: TabPageViewController,
         identifierForPageAt index: Int
     ) -> AnyHashable {
-        names[index]
+        items[index].id
     }
 
     func pageViewController(
@@ -302,7 +319,7 @@ TabPageViewControllerDelegate {
         _ pageViewController: TabPageViewController,
         tabBarItemAt index: Int
     ) -> TabBarItem {
-        TabBarItem(title: names[index])
+        TabBarItem(title: items[index].title)
     }
 
     func pageViewController(
@@ -310,6 +327,6 @@ TabPageViewControllerDelegate {
         itemFor bar: TabBar,
         at index: Int
     ) -> TabBarItem? {
-        bar === alternate ? TabBarItem(title: "前往" + names[index]) : nil
+        bar === alternate ? TabBarItem(title: "前往" + items[index].title) : nil
     }
 }

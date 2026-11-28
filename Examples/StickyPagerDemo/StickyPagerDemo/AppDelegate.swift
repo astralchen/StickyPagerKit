@@ -112,36 +112,7 @@ final class DemoLauncher: UIViewController {
 final class DemoPager: PageViewController, PageViewControllerDataSource, PageViewControllerDelegate {
     /// 由入口在加载视图前设置；系统容器场景只保留 UITabBar 的底部遮挡。
     var usesSystemContainer = false
-    private var pageIDs = [
-        "grid",
-        "list",
-        "short",
-        "empty",
-        "plain",
-        "async",
-        "hot",
-        "recommended",
-        "following",
-        "weekly",
-        "saved",
-        "compositional",
-        "topics"
-    ]
-    private let names = [
-        "grid": "网格",
-        "list": "列表",
-        "short": "短列表",
-        "empty": "空列表",
-        "plain": "普通页",
-        "async": "异步页",
-        "hot": "热",
-        "recommended": "推荐内容",
-        "following": "关注",
-        "weekly": "本周热门精选",
-        "saved": "收藏",
-        "topics": "更多专题与活动",
-        "compositional": "组合布局"
-    ]
+    private var pageIDs = DemoContentPage.standard.map(\.rawValue)
     private let status = RegressionStatusLabel()
     private var displayedHeaderProgress = "0.00"
     private let indicatorProvider = DemoIndicatorProvider()
@@ -461,9 +432,9 @@ final class DemoPager: PageViewController, PageViewControllerDataSource, PageVie
         if let progress {
             displayedHeaderProgress = String(format: "%.2f", Double(progress))
         }
-        var text = "\(names[page] ?? page) · \(controllerHeader ? "Controller" : "View") · H\(Int(layout.headerHeight))"
+        var text = "\(DemoContentPage(rawValue: page)?.title ?? page) · \(controllerHeader ? "Controller" : "View") · H\(Int(layout.headerHeight))"
         if usesSystemContainer {
-            text = "系统容器演示\n\(names[page] ?? page) · H\(Int(layout.headerHeight))"
+            text = "系统容器演示\n\(DemoContentPage(rawValue: page)?.title ?? page) · H\(Int(layout.headerHeight))"
         }
         status.accessibilityValue = "direction=\(view.effectiveUserInterfaceLayoutDirection == .rightToLeft ? "rtl" : "ltr");page=\(page);header=\(controllerHeader ? "controller" : "view");height=\(Int(layout.headerHeight));progress=\(displayedHeaderProgress)"
         status.text = text
@@ -486,7 +457,7 @@ final class DemoPager: PageViewController, PageViewControllerDataSource, PageVie
         _ pageViewController: PageViewController,
         tabBarItemAt index: Int
     ) -> TabBarItem {
-        TabBarItem(title: names[pageIDs[index]] ?? "新增")
+        TabBarItem(title: DemoContentPage(rawValue: pageIDs[index])?.title ?? "新增")
     }
 
     func pageViewController(
@@ -504,42 +475,31 @@ final class DemoPager: PageViewController, PageViewControllerDataSource, PageVie
         _ pageViewController: PageViewController,
         viewControllerAt index: Int
     ) -> UIViewController {
-        switch pageIDs[index] {
-        case "grid": return DemoGrid()
-        case "compositional": return DemoCompositional()
-        case "list":
-            if ProcessInfo.processInfo.arguments.contains("--mixed-page") {
-                return DemoMixedPage()
-            }
-            if ProcessInfo.processInfo.arguments.contains("--status-bar-regression") {
-                let page = StatusBarRegressionList(count: 80)
-                status.supplementaryRegressionState = { [weak self, weak page] in
-                    guard let table = page?.tableView, let page,
-                          let grid = self?.children.compactMap({ $0 as? DemoGrid }).first?.collectionView else {
-                        return ""
-                    }
-                    let listPosition = table.contentOffset.y + table.adjustedContentInset.top
-                    let gridPosition = grid.contentOffset.y + grid.adjustedContentInset.top
-                    return ";listPosition=\(listPosition);gridPosition=\(gridPosition);listTopRequests=\(page.topRequests);listScrollEvents=\(page.scrollEvents)"
+        guard let content = DemoContentPage(rawValue: pageIDs[index]) else {
+            return DemoList(count: 10)
+        }
+        let page = content.makeViewController()
+        if let list = page as? StatusBarRegressionList {
+            status.supplementaryRegressionState = { [weak self, weak list] in
+                guard let table = list?.tableView, let list,
+                      let grid = self?.children.compactMap({ $0 as? DemoGrid }).first?.collectionView else {
+                    return ""
                 }
-                return page
+                let listPosition = table.contentOffset.y + table.adjustedContentInset.top
+                let gridPosition = grid.contentOffset.y + grid.adjustedContentInset.top
+                return ";listPosition=\(listPosition);gridPosition=\(gridPosition);listTopRequests=\(list.topRequests);listScrollEvents=\(list.scrollEvents)"
             }
-            return DemoList(count: 80)
-        case "short": return DemoList(count: 3)
-        case "empty": return DemoList(count: 0)
-        case "plain": return DemoPlain()
-        case "async":
-            let page = DemoAsync()
+        }
+        if let page = page as? DemoAsync {
             page.onReplace = { [weak self, weak page] in
-                guard let self, let page, let index = self.pageIDs.firstIndex(of: "async"),
+                guard let self, let page, let index = self.pageIDs.firstIndex(of: content.rawValue),
                       page.parent === self else {
                     return
                 }
                 self.rediscoverScrollView(forPageAt: index)
             }
-            return page
-        default: return DemoList(count: 10)
         }
+        return page
     }
 
     func pageViewController(
@@ -895,7 +855,7 @@ class DemoList: UITableViewController {
 
 /// 记录 UIKit 是否询问该页；切回时框架会恢复位置，仅比较位置可能漏掉后台回调。
 @MainActor
-private final class StatusBarRegressionList: DemoList {
+final class StatusBarRegressionList: DemoList {
     private(set) var topRequests = 0
     private(set) var scrollEvents = 0
 

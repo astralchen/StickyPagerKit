@@ -39,6 +39,59 @@ final class TabPageUITests: XCTestCase {
         start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.25)
     }
 
+    /// 滚动真实标签栏，使复用列表里的屏外按钮进入可点击区域。
+    private func tapTab(_ title: String, in bar: XCUIElement, swipeLeft: Bool) {
+        let button = bar.buttons[title]
+        for _ in 0 ..< 12 {
+            if button.exists {
+                let visible = button.frame.intersection(bar.frame)
+                if visible.width >= min(30, button.frame.width), visible.height > 0 {
+                    bar.coordinate(withNormalizedOffset: .zero)
+                        .withOffset(CGVector(dx: visible.midX - bar.frame.minX, dy: visible.midY - bar.frame.minY))
+                        .tap()
+                    return
+                }
+            }
+            let start = bar.coordinate(withNormalizedOffset: CGVector(dx: swipeLeft ? 0.85 : 0.15, dy: 0.5))
+            let end = bar.coordinate(withNormalizedOffset: CGVector(dx: swipeLeft ? 0.15 : 0.85, dy: 0.5))
+            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.2)
+        }
+        XCTFail("标签未进入可见区域：\(title)")
+    }
+
+    func testStandardAsyncAndCompositionalContent() throws {
+        let app = launch(nested: false, arguments: ["--window-regression"])
+        let bars = app.collectionViews.matching(identifier: "tabBar.collection").allElementsBoundByIndex
+        guard let top = bars.min(by: { $0.frame.minY < $1.frame.minY }) else {
+            return XCTFail("缺少顶部标签栏")
+        }
+        tapTab("异步页", in: top, swipeLeft: true)
+        checkSelected("异步页", in: app)
+        for _ in 0 ..< 2 {
+            app.buttons["demo.replaceScroll"].tap()
+            XCTAssertEqual(app.scrollViews.matching(identifier: "demo.asyncScroll").count, 1)
+        }
+        tapTab("收藏", in: top, swipeLeft: true)
+        checkSelected("收藏", in: app)
+        tapTab("组合布局", in: top, swipeLeft: true)
+        checkSelected("前往组合布局", in: app)
+        let collection = app.collectionViews["demo.compositional"]
+        let first = collection.cells["demo.compositional.0.0"]
+        XCTAssertTrue(first.isHittable)
+        func offset(_ key: String) throws -> Double {
+            let value = try XCTUnwrap(collection.value as? String)
+            let offsets = try JSONDecoder().decode([String: Double].self, from: Data(value.utf8))
+            return try XCTUnwrap(offsets[key])
+        }
+        let startX = try offset("continuous")
+        first.swipeLeft()
+        XCTAssertGreaterThan(try offset("continuous"), startX + 20)
+        let startY = try offset("position")
+        collection.swipeUp()
+        XCTAssertGreaterThan(try offset("position"), startY + 20)
+        checkSelected("前往组合布局", in: app)
+    }
+
     func testSystemTabContainerPreservesBothPages() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -298,7 +351,8 @@ final class TabPageUITests: XCTestCase {
 
     private func checkNested(rtl: Bool) {
         let app = launch(nested: true, rtl: rtl)
-        app.buttons["A 空列表"].tap()
+        let innerBar = app.navigationBars.firstMatch.collectionViews["tabBar.collection"]
+        tapTab("A 空列表", in: innerBar, swipeLeft: !rtl)
         checkSelected("A 空列表", in: app)
         let page = app.tables["tabpage.A.2"]
         drag(page, right: rtl, fraction: 0.12)

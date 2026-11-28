@@ -6,6 +6,14 @@
 
 阶段导航：[SPTabBar P0～P4 契约与验收索引](SPTabBar-Contract-Acceptance.md)；[P5C2～P5C4 实验归档](Experiments/P5C2-P5C4/README.md)。历史节中的旧文件路径和当时提交状态保持原样，迁移后的文件位置见归档来源清单。
 
+## 2026-11-28 标签分页复用「打开演示」的子页面
+
+iPhone XR（iOS 18.7.12）在真实窗口中逐一选择无嵌套、专题 A、专题 B 的 13 个标准页面，核对稳定标识、控制器类型、列表行数、父子关系和可见窗口。首轮三处从「收藏」动画切入「组合布局」，分别采到 30、32、31 次，首张卡片相对提交位置的最大纵向偏差均为 0 pt。原粘性分页对照采到 31 次，最大偏差也是 0 pt。首轮 4 项中 3 项通过，新增 UI 测试在快速上滑后检查第三分区首个匹配单元格是否可点击时失败，随后改用组合布局已有的横向分区偏移及归一化纵向偏移检验手势。[首轮 XR 日志](Results/tab-catalog-xr-focused/xcodebuild.log) · [首轮摘要](Results/tab-catalog-xr-focused/summary.json)
+
+XR 最终 16/16 通过，包括 12 项标签分页 UI 测试、原演示的异步替换与重排删除，以及两项真实窗口测试。无嵌套、专题 A、专题 B 切入组合布局分别采到 29、32、30 次，最大纵向偏差均为 0 pt。Apple 官方 Xcode MCP 已连接 Demo 和 XR，构建时报告两个测试 target 缺少签名 Team，因此本轮通过 Xcode 26.6 的 `xcodebuild` 临时传入 Team。[XR 最终摘要](Results/tab-catalog-xr-suite/summary.json) · [XR 日志](Results/tab-catalog-xr-suite/xcodebuild.log) · [官方 MCP 构建诊断](Results/tab-catalog-xr-official/GetBuildLog.json)
+
+第三方 `XcodeBuildMCP` 的 `test_sim` 分别在 iPhone Duo 和 iPhone 17（均为 iOS 27.2 模拟器）运行逐页窗口检查和异步页、组合布局手势测试，各 2/2 通过。两次工具调用均在 300 秒时超时，通过后台生成的最终 xcresult 核实通过数。三个环境最终批次均无跳过，源码指纹一致。本次覆盖相关 Demo 测试，未跑完整库套件、Release 或 iOS 15。[Duo 摘要](Results/tab-catalog-duo-mcp/summary.json) · [iPhone 17 摘要](Results/tab-catalog-iphone17-mcp/summary.json)
+
 ## 2026-11-28 组合布局切入时保留正文位置
 
 框架在横向转场目标页需要补偿正文位置时，通过 `setContentOffset(_:animated: false)` 提交新坐标，结束因边距变化启动的原生纵向滚动动画。每次补偿均通过当前转场及其有效绑定判断目标页。当前页在拖动和减速期间继续使用原有的位置更新方式。
