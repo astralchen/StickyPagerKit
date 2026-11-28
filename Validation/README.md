@@ -6,6 +6,22 @@
 
 阶段导航：[SPTabBar P0～P4 契约与验收索引](SPTabBar-Contract-Acceptance.md)；[P5C2～P5C4 实验归档](Experiments/P5C2-P5C4/README.md)。历史节中的旧文件路径和当时提交状态保持原样，迁移后的文件位置见归档来源清单。
 
+## 2026-11-28 组合布局切入时保留正文位置
+
+框架在横向转场目标页需要补偿正文位置时，通过 `setContentOffset(_:animated: false)` 提交新坐标，结束因边距变化启动的原生纵向滚动动画。每次补偿均通过当前转场及其有效绑定判断目标页。当前页在拖动和减速期间继续使用原有的位置更新方式。
+
+iPhone XR（iOS 18.7.12，Xcode 26.6，Debug）。只用 `UIView.performWithoutAnimation` 包住边距写入时，仍测到 44 pt 抖动。另一版把所有绑定的偏移校正都改为非动画定位，切入偏差连续六轮为 0 pt，五项组合布局手势通过，但其他页面的向下减速回弹首次及独立三轮均在等待回顶时超时。同一台 XR 使用修复前提交 `e637b57` 的独立源码副本运行该减速用例，三轮均通过，因此将修改限定到正在切入的页面。[边距对照](Results/compositional-entry-xr-inset-transaction/xcodebuild.log) · [中间版位置采样](Results/compositional-entry-xr-repeated/xcodebuild.log) · [中间版手势结果](Results/compositional-entry-xr-gestures/summary.json) · [减速超时复验](Results/compositional-entry-xr-deceleration-recheck/summary.json) · [修复前减速基线](Results/compositional-entry-xr-deceleration-baseline/xcodebuild.log)
+
+最终代码在 XR 同一签名产物上对首次进入组合布局与普通长列表向下减速分别验证三轮，两项共六次均通过。首次进入时的回归覆盖页面露出不足一半、超过一半和提交三个阶段，三轮分别采到 31、29、32 次，首张卡片最终 y 均为 311.5 pt，窗口纵向偏差均为 0 pt。普通列表三次松手后均出现容器回弹并恢复至顶部。[XR 三轮结果](Results/compositional-entry-xr-incoming-final/summary.json) · [位置与减速采样](Results/compositional-entry-xr-incoming-final/xcodebuild.log)
+
+XR 最终手势批次 6/6 通过，覆盖组合布局的五项真实触摸和一次首次切入采样。检查了正交分组的两端交接、RTL、纵向吸顶、与两侧页面往返后横向卡片和纵向阅读位置的恢复。iPhone 17（iOS 27.2 模拟器）的绑定、视口、刷新、嵌套、顶部回弹及重入库测试 231/231 通过。三个最终批次均无跳过，源码指纹匹配，四类运行时诊断均为零。本次未运行完整 Demo 或库套件、Release 与 iOS 15 运行时验证。[XR 手势摘要](Results/compositional-entry-xr-incoming-gestures/summary.json) · [库测试摘要](Results/compositional-entry-incoming-library/summary.json)
+
+## 2026-11-28 收藏切入组合布局时的纵向抖动定位
+
+iPhone XR（iOS 18.7.12，Xcode 26.6，Debug）在实际 Demo 窗口中从「收藏」动画切到首次加载的「组合布局」。离屏准备时列表的顶部安全区域为 0 pt，入屏后变为 44 pt。此时系统自动 inset 与框架已有的标签栏补偿短暂叠加，调整后的顶部 inset 达到 88 pt。框架撤销补偿后，该值回到 44 pt。调用栈记录到组合布局在初次布局和后续 inset 写入时发出的原生动画偏移请求。[滚动调用栈与临时探针](Results/compositional-entry-xr-stack/)
+
+可见阶段的 30 次采样中，顶部安全区域、调整后的顶部 inset、首组标题高度分别保持 44、44、39.5 pt。列表纵向偏移从 −44 pt 滚到 0，第一张卡片在窗口中从 y = 311.5 pt 移至 267.5 pt。横向切页完成后，`finishTransition` 调用 `vertical.align`，以 `animated: false` 将偏移设回 −44 pt。两次真机诊断均触发卡片纵向位置断言。此次仅定位原因，临时探针已撤出源码。[位置采样](Results/compositional-entry-xr-before/samples.csv) · [首次复现日志](Results/compositional-entry-xr-before/xcodebuild.log)
+
 ## 2026-11-28 标签分页入屏时的安全区域与混合 Header 首次点击
 
 - **混合 Header 复现。** iPhone XR 真机（iOS 18.7.12）在「内层粘性 Header → 专题 B」点击内栏中心（146.5, 242）命中「B 短列表」。失败轮的调用栈显示，内层在 414 × 896 pt 的旧视口上请求滚到 x = 414，随后的布局结算出 414 × 760 pt 并取消动画，此时 x 仍为 0。正常样本在启动动画前已是 760 pt 高。原版无探针连续八次通过；启用窗口观测后再次复现，带调用栈的第二轮失败。[XR 失败日志](Results/tab-xr-layout-calls/xcodebuild.log) · [触摸和滚动调用栈](Results/tab-xr-layout-calls/mixed-events.txt)

@@ -4,6 +4,7 @@ import UIKit
 @MainActor
 internal final class ScrollBinding {
     let scrollView: UIScrollView
+    var isEnteringPage: (@MainActor (ScrollBinding) -> Bool)?
     var onScroll: (@MainActor (ScrollBinding) -> Void)?
     var onScrollDisabled: (@MainActor (ScrollBinding) -> Void)?
     private var observations: [NSKeyValueObservation] = []
@@ -739,7 +740,13 @@ internal final class ScrollBinding {
         }
         let desired = oldPosition - scrollView.adjustedContentInset.top
         if abs(scrollView.contentOffset.y - desired) > 0.001 {
-            scrollView.contentOffset.y = desired
+            if isEnteringPage?(self) == true {
+                // 入屏时撤销边距补偿可能启动原生纵向滚动动画，立即结束它并恢复正文位置。
+                scrollView.setContentOffset(CGPoint(x: scrollView.contentOffset.x, y: desired), animated: false)
+            } else {
+                // 当前页可能正在拖动或减速，直接调整坐标以保留其滚动速度。
+                scrollView.contentOffset.y = desired
+            }
         }
         updating = false
         updateIndicators()

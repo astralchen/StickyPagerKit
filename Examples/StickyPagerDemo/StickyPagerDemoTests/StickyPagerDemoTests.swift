@@ -7,6 +7,38 @@ import StickyPagerKit
 @Suite(.serialized)
 @MainActor
 struct StickyPagerDemoTests {
+    @Test func compositionalCardsKeepVerticalPositionDuringEntry() async throws {
+        let pager = DemoPager()
+        try await withWindow(root: UINavigationController(rootViewController: pager)) { window in
+            pager.setSelectedIndex(10, animated: false)
+            await settle(window)
+            pager.setSelectedIndex(11, animated: true)
+            let page = try #require(pager.children.compactMap { $0 as? DemoCompositional }.first)
+            let collection = try #require(page.collectionView)
+            let path = IndexPath(item: 0, section: 0)
+            let deadline = Date(timeIntervalSinceNow: 2)
+            var samples: [(progress: CGFloat, y: CGFloat)] = []
+            repeat {
+                let frame = collection.convert(collection.bounds, to: window)
+                let progress = frame.intersection(window.bounds).width / frame.width
+                if progress > 0, let card = collection.cellForItem(at: path) {
+                    samples.append((progress, card.convert(card.bounds, to: window).minY))
+                }
+                try await Task.sleep(nanoseconds: 8_000_000)
+            } while pager.selectedIndex != 11 && Date() < deadline
+            try #require(pager.selectedIndex == 11)
+            try #require(samples.contains { $0.progress > 0 && $0.progress < 0.5 })
+            try #require(samples.contains { $0.progress >= 0.5 && $0.progress < 1 })
+            await settle(window)
+            let card = try #require(collection.cellForItem(at: path))
+            let finalY = card.convert(card.bounds, to: window).minY
+            let deviation = try #require(samples.map { abs($0.y - finalY) }.max())
+            print("组合布局切入采样 \(samples.count) 次，卡片最终 y = \(finalY)，最大纵向偏差 \(deviation) pt")
+            #expect(deviation <= 1)
+            #expect(abs(collection.contentOffset.y + collection.adjustedContentInset.top) <= 1)
+        }
+    }
+
     @available(iOS 16, *)
     @Test(.enabled { await UIDevice.current.userInterfaceIdiom == .phone })
     func pinnedShortTableIndicatorFollowsRotation() async throws {

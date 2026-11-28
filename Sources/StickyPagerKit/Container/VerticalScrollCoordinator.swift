@@ -94,6 +94,9 @@ internal final class VerticalScrollCoordinator {
             )
         }
         record.binding = scroll.map(ScrollBinding.init)
+        record.binding?.isEnteringPage = { [weak host] binding in
+            host?.selection.incomingRecord?.binding === binding
+        }
         record.binding?.onScrollDisabled = { [weak self, weak host, weak record] binding in
             guard let self, let host, let record, record === host.currentRecord, record.binding === binding else {
                 return

@@ -27,8 +27,12 @@ internal final class PageSelectionCoordinator {
     }
 
     private var transition: PageTransition?
+    var incomingRecord: PageRecord? {
+        transition?.incoming
+    }
+
     var transitionTarget: Int? {
-        transition.flatMap { host?.store.snapshot.index(of: $0.incoming.identifier) }
+        incomingRecord.flatMap { host?.store.snapshot.index(of: $0.identifier) }
     }
 
     private var snapshotGeneration: UInt = 0
