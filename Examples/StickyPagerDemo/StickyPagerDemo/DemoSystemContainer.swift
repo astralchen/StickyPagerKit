@@ -26,7 +26,19 @@ final class DemoSystemContainer: UITabBarController {
         let info = UINavigationController(rootViewController: DemoContainerInfo())
         info.tabBarItem = UITabBarItem(title: "布局说明", image: UIImage(systemName: "info.circle"), tag: 1)
         info.tabBarItem.accessibilityIdentifier = "demo.systemTab.info"
-        setViewControllers([demo, info], animated: false)
+        let tabPages = [false, true].map { nested in
+            let page = TabPageDemo(nested: nested)
+            page.navigationItem.leftBarButtonItem = Self.closeItem(for: page)
+            let navigation = UINavigationController(rootViewController: page)
+            navigation.tabBarItem = UITabBarItem(
+                title: nested ? "嵌套分页" : "标签分页",
+                image: UIImage(systemName: nested ? "square.stack.3d.up" : "rectangle.split.3x1"),
+                tag: nested ? 3 : 2
+            )
+            navigation.tabBarItem.accessibilityIdentifier = nested ? "demo.systemTab.nested" : "demo.systemTab.single"
+            return navigation
+        }
+        setViewControllers([demo, info] + tabPages, animated: false)
     }
 
     static func closeItem(for controller: UIViewController) -> UIBarButtonItem {

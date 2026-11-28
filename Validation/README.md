@@ -1,10 +1,45 @@
 # StickyPagerKit 验证记录
 
-验证日期：2026-10-15 至 2026-11-27。范围为首版框架、Demo 和本仓库测试。各次结果与运行时源码 SHA-256 绑定；工程迁移前后的结果分别记录。
+验证日期：2026-10-15 至 2026-11-28。范围为首版框架、Demo 和本仓库测试。各次结果与运行时源码 SHA-256 绑定；工程迁移前后的结果分别记录。
 
 各节的源码一致性、提交状态和未覆盖范围均以对应验证阶段结束时为准。`Validation/Results/` 与 `Validation/Products/` 中的原始证据保留在本地忽略目录，不随 Git 提交分发。
 
 阶段导航：[SPTabBar P0～P4 契约与验收索引](SPTabBar-Contract-Acceptance.md)；[P5C2～P5C4 实验归档](Experiments/P5C2-P5C4/README.md)。历史节中的旧文件路径和当时提交状态保持原样，迁移后的文件位置见归档来源清单。
+
+## 2026-11-28 标签分页入屏时的安全区域与混合 Header 首次点击
+
+- **混合 Header 复现。** iPhone XR 真机（iOS 18.7.12）在「内层粘性 Header → 专题 B」点击内栏中心（146.5, 242）命中「B 短列表」。失败轮的调用栈显示，内层在 414 × 896 pt 的旧视口上请求滚到 x = 414，随后的布局结算出 414 × 760 pt 并取消动画，此时 x 仍为 0。正常样本在启动动画前已是 760 pt 高。原版无探针连续八次通过；启用窗口观测后再次复现，带调用栈的第二轮失败。[XR 失败日志](Results/tab-xr-layout-calls/xcodebuild.log) · [触摸和滚动调用栈](Results/tab-xr-layout-calls/mixed-events.txt)
+- **首行遮挡复现。** iPhone 17 模拟器（iOS 27.2）先向上滚动长列表，再从正文横滑至短列表。短列表已经选中，首行在窗口 y = 0，而顶部栏底边为 160 pt。列表当时的安全区、自动顶部 inset 和纵向偏移均为 0。相同安装包通过底栏直接点选或经缓存重建时，首行与栏底均为 160 pt。[修复前几何与两条路径的结果](Results/tab-safe-phone-baseline/xcodebuild.log)
+- **中间方案失败。** 只在提交时布局，或在屏内先挂载再移动，XR 仍复现点击取消和首行 y = 0。窗口用例中，已提交子页的父视口安全区为 94 pt、子页额外顶部为 44 pt，子页却仍按 0 pt 布局；在出现事件完成后重新布局，内层立即得到 138 pt。[XR 中间结果](Results/tab-prepared-xr/xcodebuild.log) · [窗口用例修复前](Results/tab-visible-layout-library/xcodebuild.log)
+- **终态专项通过。** 独立容器在横移开始时转发子页出现事件，在提交或取消时配对结束，并按实际可见位置结算布局。六项窗口库测试全部通过。XR 真机的两种混合 Header 点击、短列表缓存重建和横滑入屏三项通过。XR 首次底栏点击采到 18 帧、慢速拖动采到 105 帧，两次采样都覆盖约 0.24% 至 99.88% 的可见宽度。首行相对顶部栏底边的最大纵向偏差均为 **0 pt**；提交后两者的窗口 y 均为 **136 pt**。iPhone 17 模拟器同一路径在 71 帧内最大偏差也为 0 pt，提交后首行与栏底均在 160 pt。[六项窗口测试](Results/tab-appearance-library/xcodebuild.log) · [XR 专项与显示帧](Results/tab-appearance-xr/xcodebuild.log) · [iPhone 17 复测](Results/tab-appearance-phone/xcodebuild.log)
+- **重复与兼容性。** 同一安装包在 XR 上连续五轮完成「专题 B → B 短列表」，每轮都验证内层选中、实际短列表以及两种 Header 的拖动结果。iPhone 17 模拟器再测点击和慢速横滑，分别采到 12 帧和 94 帧，最大偏差均为 0 pt。Swift 6 的 iOS 15 部署目标类型检查通过；本轮没有 iOS 15 运行环境。[XR 五轮日志](Results/tab-visible-xr-repeated/xcodebuild.log) · [模拟器点击与拖动](Results/tab-visible-frames-phone/xcodebuild.log) · [iOS 15 类型检查](Results/tab-visible-ios15/typecheck.log)
+- **XR 全部标签分页 UI 测试 11/11 通过。** 系统容器中的 A、B 两个专题分别下拉 282.5 pt，开启回弹时当前列表越界峰值 121 pt，关闭后为 0 pt；同专题其他页、另一专题、内外分页器及三条栏的位移均为 0 pt。LTR／RTL、反向嵌套手势、导航返回和缓存页往返均通过，四类运行时诊断计数为 0。首次独立启动全组时缺少生成的测试清单，重复运行命令还包含重复选项，均未执行用例；修正调用后使用同一批签名产物完成回归。[XR 全组与回弹数据](Results/tab-visible-xr-suite/xcodebuild.log) · [运行时诊断](Results/tab-visible-xr-suite/runtime-diagnostics.json)
+- **完整库首轮 526 项，523 项通过，3 项失败。** 原分页器动画重入用例重复完成 expectation，并报告一条未等待的 expectation；另外两项测试检测到宿主场景已进入后台。XCTest 共计 4 条失败报告。原生窗口夹具还有一条 appearance 配对诊断。使用同一测试包复测，动画重入用例连续 3/3 通过，两项前台条件用例 2/2 通过；完整窗口夹具 4/4 通过。首轮失败与复测分别保留。[全量日志](Results/tab-visible-full-library/xcodebuild.log) · [动画复测](Results/tab-visible-animation-recheck/xcodebuild.log) · [前台条件复测](Results/tab-visible-other-recheck/xcodebuild.log) · [窗口夹具复测](Results/tab-visible-window-recheck/xcodebuild.log)
+
+## 2026-11-28 系统容器中的双层分页原生回弹
+
+iPhone XR 真机（iOS 18.7.12，Xcode 26.6）。从「系统容器演示 → 嵌套分页」进入。两个专题的回弹页均由数据源返回原粘性分页 Demo 的短内容子控制器 `BounceDemoPage`。先把两个专题的长列表各滚至 640 pt，再分别在 B、A 的回弹页上触摸下拉。监测对象包括同专题的长列表、另一专题的长列表和回弹页；固定视图按实际窗口坐标采样。每次松手后等待当前页的归一化滚动偏移回到 0，再检查内外选中标签。[真实触摸测试](../Examples/StickyPagerDemo/StickyPagerDemoUITests/TabPageUITests.swift)
+
+| 当前专题（分别实测） | 子页 `bounces` | 手指下拉 | 当前页越界峰值 | 其他三个内页最大偏移变化 | 内栏／外栏／系统栏最大位移 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| B、A | 开启 | 282.5 pt | 121 pt | 0 pt | 0 / 0 / 0 pt |
+| B、A | 关闭 | 282.5 pt | 0 pt | 0 pt | 0 / 0 / 0 pt |
+
+四次拖动中两个分页容器及当前子页根视图的位移也均为 0。B 关闭回弹后切回 A，A 的开关仍开启；再次返回 B，其开关仍关闭。[XR 终态位移与选择日志](Results/tab-shared-child-xr-20261128/xcodebuild.log)
+
+同机执行 9 项标签分页 UI 测试和 2 项原粘性分页回弹测试，首轮 10/11 通过。上述嵌套回弹用例、无嵌套回弹、原容器短列表及无 Header 列表均通过。混合容器切到「内层粘性 Header」后，点击「B 短列表」有一次选中断言超时。同一安装包单独复跑该用例连续两次通过，首次超时原因未确定。运行日志的四类诊断计数均为零。[整组摘要](Results/tab-shared-child-xr-20261128/test-summary.json) · [混合用例两轮复测](Results/tab-shared-child-mixed-recheck-20261128/xcodebuild.log)
+
+## 2026-11-27 独立标签分页与系统容器
+
+- **库测试通过。** iPhone 17 模拟器（iOS 27.2）上的完整库测试为 **525/525**，四类运行时诊断均为零。新增 5 项测试覆盖全尺寸子页、多栏同步与点击归属、非法快照、导航标题交接、缓存淘汰后的阅读位置，以及嵌套安全区从 80 pt 变为 44 pt。该批次之后的改动位于 Demo 文件。首次全量运行中 6 项颜色序列测试在检查 Main Thread Checker 注入时失败，按原测试要求关闭该检查器后重新运行全量。[首次日志](Results/tab-independent-library/xcodebuild.log) · [最终库摘要](Results/tab-library-final/summary.json)
+- **真机交互通过。** iPhone XR（iOS 18.7.12）上，在加入原生滚动回弹示例前运行 7 项新分页 UI 测试，全部通过。覆盖四种栏位置、横屏导航标题点击与系统边缘返回、双层共享标题切换与取消、两种相反方向的手势交接、两种混合容器和系统标签往返保留选择。[XR 测试日志](Results/tab-xr-system/xcodebuild.log)
+- **真机原生下拉回弹通过。** XR 上从 `viewControllerAt` 返回普通子控制器，子页内放置内容不足一屏的 `UIScrollView`，设置 `alwaysBounceVertical = true`。相同的两次真实下拉各移动 **286 pt**。开启 `bounces` 时越界峰值为 **122.5 pt**，关闭时为 **0 pt**。两次松手后的归一化偏移均为 0，分页容器、子页根视图及上下栏的最大纵向位移也为 0。首次用例将关闭回弹误判为必须收到滚动代理的开始回调；修正为在窗口确认手指位移，并保留代理采样直到回位。[最终真机位移日志](Results/tab-xr-touch-geometry/xcodebuild.log) · [首次测试日志](Results/tab-xr-bounce/xcodebuild.log)
+- **分页 UI 回归。** 终态测试包在 XR 完整运行 8 项 UI 测试，8/8 通过。iPad Pro 11 英寸（M5，iOS 27.2 模拟器）首轮 6/8 通过，横屏导航标题点击、边缘返回、系统容器和不同方向的手势交接均通过。窗口触摸采样与混合模式标题清理后，首轮失败的两项 UI 均通过。iPad 两次下拉各移动 437.5 pt，开启回弹时越界 187 pt，关闭时 0 pt，两次均回到 0。该复测还运行了 Demo 单元测试，合计 20 项通过，1 项设备条件跳过。[XR 完整运行](Results/tab-xr-delivery/xcodebuild.log) · [iPad 首轮](Results/tab-ipad-final/xcodebuild.log) · [iPad 复测摘要](Results/tab-ipad-pull-mixed/summary.json)
+- **混合嵌套加强验证。** 外层粘性容器使用现有 `rediscoverScrollView(forPageAt:)` 更新绑定。XR 在短列表上实际向上拖动，验证外层为粘性分页时 Header 折叠，外层为标签分页时外栏固定。两层标签具有相同的逻辑 `tab.1` 标识，测试按内栏按钮的窗口坐标点击。最终用例连续三轮通过。[三轮真机结果](Results/tab-xr-mixed-hit/xcodebuild.log)
+- **Duo 终态交互通过。** iPhone Duo（iOS 27.2 模拟器）上的 `TabPageUITests` 全部 **8/8** 通过，包含旋转与边缘返回、两层方向与系统标签切换。原生滚动页两次触摸各移动约 189.33 pt，`bounces` 开启和关闭时分别越界 80 pt 和 0 pt，松手后均回到 0，四个固定视图的位移均为 0。同一批次旧的 `TabAccessibilitySystemTests` 有设置页缺少返回入口或应用后台状态不符合预期的失败。[Duo 运行日志](Results/tab-demo-duo-remainder/xcodebuild.log)
+- **完整 Demo 分设备回归。** 以源码中的 159 个 UI 用例名去重，120 项至少一次通过，12 项只有失败记录，27 项按机型或输入条件跳过。5 个用例既有通过也有失败记录，逐项表保留了不同设备和批次的结果。12 项为上述 11 个系统无障碍用例和原分页器的 `testScrollIndicatorWithShortEmptyAndLongContent`（期望 `verticalHideCount = 0`，iPhone 17、Duo 实际为 1）。iOS 26.5 模拟器复验无障碍组时未能启动 XCTest Runner。19 项 Demo 宿主单元测试在 XR 全部通过，包含 Duo 上曾失败的短表旋转用例；XR 同一批次还通过了 RTL 拖动合并复验。[UI 用例逐项汇总](Results/tab-page-rollup/ui-tests.json) · [iPhone 17 分组日志](Results/tab-demo-phone-regression/xcodebuild.log) · [Duo 分组结果](Results/tab-demo-duo-remainder/summary.json) · [XR 宿主复验](Results/tab-xr-host-recheck/test-summary.json)
+- **与 main 对照。** 使用同一台 Duo、同一 Xcode，在干净的 `main`（`68b552c`）复验了三个代表用例。旧分页器指示器隐藏次数仍为 1，系统无障碍设置仍缺少返回入口，后台状态断言仍失败，三项都在各自相同的源码行复现。其余 9 个无障碍用例未逐一在 main 复验。[基线对照日志](Results/tab-main-comparison/xcodebuild.log)
+- **兼容性。** 框架以 Swift 6 和 `arm64-apple-ios15.0` 为目标的 UIKit 类型检查通过。当前环境没有 iOS 15 运行设备或模拟器，运行时覆盖从 iOS 18.7.12 开始。
 
 ## 2026-11-27 标签归档字段与无障碍标识符去前缀
 

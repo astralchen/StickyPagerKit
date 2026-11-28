@@ -162,11 +162,16 @@ private final class BounceFrameTarget: NSObject {
 private final class BounceMetricsLabel: UILabel {}
 
 @MainActor
-private final class BounceDemoPage: UIViewController {
+final class BounceDemoPage: UIViewController {
     let index: Int
-    var scroll: UIScrollView?
-    init(index: Int) {
-        self.index = index; super.init(nibName: nil, bundle: nil)
+    private(set) var scroll: UIScrollView?
+    private let showsBounceSwitch: Bool
+    private var pullProbe: TabPageBounceProbe?
+
+    init(index: Int, showsBounceSwitch: Bool = false) {
+        self.index = index
+        self.showsBounceSwitch = showsBounceSwitch
+        super.init(nibName: nil, bundle: nil)
     }
 
     required init?(coder: NSCoder) {
@@ -181,19 +186,44 @@ private final class BounceDemoPage: UIViewController {
         fixed.textAlignment = .center
         fixed.accessibilityIdentifier = "bounce.fixed"
         fixed.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(fixed)
+        let header: UIView
+        if showsBounceSwitch {
+            fixed.text = "允许下拉回弹"
+            fixed.font = .preferredFont(forTextStyle: .headline)
+            fixed.adjustsFontForContentSizeCategory = true
+            fixed.accessibilityIdentifier = "tabpage.bounce.metrics"
+            let toggle = UISwitch()
+            toggle.isOn = !ProcessInfo.processInfo.arguments.contains("--bounce-disabled")
+            toggle.accessibilityLabel = fixed.text
+            toggle.accessibilityIdentifier = "tabpage.bounce.toggle"
+            toggle.addAction(UIAction { [weak self, weak toggle] _ in
+                if let toggle {
+                    self?.scroll?.bounces = toggle.isOn
+                }
+            }, for: .valueChanged)
+            let controls = UIStackView(arrangedSubviews: [fixed, toggle])
+            controls.alignment = .center
+            controls.spacing = 12
+            controls.isLayoutMarginsRelativeArrangement = true
+            controls.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16)
+            header = controls
+        } else {
+            header = fixed
+        }
+        header.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(header)
         NSLayoutConstraint.activate([
-            fixed.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
-            fixed.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
-            fixed.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
-            fixed.heightAnchor.constraint(equalToConstant: 50)
+            header.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            header.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
+            header.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
+            header.heightAnchor.constraint(equalToConstant: 50)
         ])
         guard index != 4 else {
             return
         }
         let scroll = UIScrollView()
         self.scroll = scroll
-        scroll.accessibilityIdentifier = "bounce.scroll"
+        scroll.accessibilityIdentifier = showsBounceSwitch ? "tabpage.bounce.scroll" : "bounce.scroll"
         scroll.alwaysBounceVertical = true
         if ProcessInfo.processInfo.arguments.contains("--bounce-disabled") {
             scroll.bounces = false
@@ -201,10 +231,12 @@ private final class BounceDemoPage: UIViewController {
         scroll.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(scroll)
         NSLayoutConstraint.activate([
-            scroll.topAnchor.constraint(equalTo: index == 5 ? fixed.bottomAnchor : view.topAnchor),
+            scroll.topAnchor
+                .constraint(equalTo: index == 5 || showsBounceSwitch ? header.bottomAnchor : view.topAnchor),
             scroll.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             scroll.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            scroll.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+            scroll.bottomAnchor
+                .constraint(equalTo: showsBounceSwitch ? view.safeAreaLayoutGuide.bottomAnchor : view.bottomAnchor)
         ])
         let stack = UIStackView()
         stack.axis = .vertical
@@ -227,6 +259,9 @@ private final class BounceDemoPage: UIViewController {
             stack.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor),
             stack.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor)
         ])
+        if showsBounceSwitch, ProcessInfo.processInfo.arguments.contains("--tab-page-bounce-probe") {
+            pullProbe = TabPageBounceProbe(page: self, scroll: scroll, label: fixed)
+        }
         if index == 1 {
             let refresh = UIRefreshControl()
             scroll.refreshControl = refresh
@@ -237,5 +272,15 @@ private final class BounceDemoPage: UIViewController {
                 }
             }, for: .valueChanged)
         }
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        pullProbe?.start()
+    }
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        pullProbe?.stop()
     }
 }

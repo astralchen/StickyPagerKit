@@ -94,11 +94,48 @@ final class PagesController: PageViewController, PageViewControllerDataSource {
 
 独立父控制器中的完整 containment 接入见 [MinimalIntegration.swift](Examples/StickyPagerDemo/StickyPagerDemo/MinimalIntegration.swift)，该文件参与 Demo 构建。数据源返回未归属于其他父控制器的页面；容器负责加载视图、添加子控制器及 appearance 转发。
 
+## 独立的横向标签分页
+
+选择 `TabPageViewController` 可以使用全尺寸子页面和任意数量的标签栏。它直接继承 `UIViewController`，数据源和代理分别为 `TabPageViewControllerDataSource`、`TabPageViewControllerDelegate`，均为弱引用。业务列表自行处理纵向滚动。迁移 Tabman 页面时，改用本库的 `TabBar`、`TabBarItem`，以稳定页面 ID 驱动重载、复用和选中状态。
+
+```swift
+@MainActor
+final class Channels: TabPageViewController, TabPageViewControllerDataSource {
+    private let channels = ["关注", "推荐"]
+    private let channelsBar = TabBar()
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        dataSource = self
+        addBar(channelsBar, at: .top)
+        reloadData()
+    }
+
+    func numberOfPages(in controller: TabPageViewController) -> Int { channels.count }
+    func pageViewController(_ controller: TabPageViewController, identifierForPageAt index: Int) -> AnyHashable {
+        channels[index]
+    }
+    func pageViewController(_ controller: TabPageViewController, viewControllerAt index: Int) -> UIViewController {
+        UITableViewController(style: .plain)
+    }
+    func pageViewController(_ controller: TabPageViewController, tabBarItemAt index: Int) -> TabBarItem {
+        TabBarItem(title: channels[index])
+    }
+}
+```
+
+- `.top` 和 `.bottom` 从本层安全区边缘向内排列。用 `setBarSizing(_:for:)` 指定固定高度、随内容测高或隐藏。子页根视图与容器等宽等高；普通控件约束到子页的 Safe Area，根列表可沿用 UIKit 自动 inset。目标页开始横向入屏时，容器转发出现事件并结算安全区。处于列表顶部的首行在翻页过程中与顶部栏底边对齐。容器只处理横向分页，列表自身处理纵向滚动和回弹。关闭 `automaticallyAdjustsChildInsets` 后仍可读取 `barInsets` 或使用 `barLayoutGuide`。
+- `.navigationItem(item:)` 接受实际展示标题的导航项，例如业务父控制器的 `navigationItem`。框架使用独立的标题容器承载标签栏。`.custom(view:layout:)` 在闭包为 nil 时将栏四边贴合宿主。两种外部位置的子页额外 inset 均为零。
+- 传入同一条栏可移动位置；`removeBar(_:)` 解除注册。多个栏共享页索引，可通过数据源的 `itemFor:at:` 为指定栏提供不同 Item。只有发起点击的栏收到该次点击回调。
+- `TabPageViewControllerDelegate` 提供开始、连续位置、完成、取消、重载五类事件。位置用页作为单位，`CGPoint.x = 1.5` 表示第 1、2 个逻辑索引之间；`y` 为零。`forward`／`reverse` 随逻辑索引增减。重载回报当前控制器和索引，空数据两者均为 nil。
+- 嵌套时直接返回内层分页器。各层拥有独立的稳定 ID、选中状态和有效布局方向。横向拖动按实际滚动边界交接，RTL 保留逻辑索引。将它放入粘性分页器时，可在内页的 `didScrollToPageAt` 回调里调用外层已有的 `rediscoverScrollView(forPageAt:)`。自动绑定会发现新显示的列表，显式绑定与 `.unbound` 继续按业务设置生效。两种混合组合的可运行示例见 [TabPageDemo.swift](Examples/StickyPagerDemo/StickyPagerDemo/TabPageDemo.swift)。
+- Demo 首页的「标签分页 · 无嵌套」和「标签分页 · 嵌套」提供四种安装位置、方向切换、共享导航标题和混合嵌套示例。「系统容器演示」也复用这两个页面，可切换系统标签并核对页面选择和系统栏安全区。无嵌套的「回弹」、双层标签分页的「A 回弹」和「B 回弹」都复用原粘性分页 Demo 的短内容子控制器 `BounceDemoPage`。进入「系统容器演示 → 嵌套分页」，在任一专题的回弹页下拉，可观察当前内页的原生 `UIScrollView` 回位时，导航标题中的内栏和正文上方的外栏各自保持原位。关闭「允许下拉回弹」即可对照同一页面的表现。
+
 ## Demo
 
 打开 [StickyPagerDemo.xcodeproj](Examples/StickyPagerDemo/StickyPagerDemo.xcodeproj)，选择共享 scheme `StickyPagerDemo`，选择 iOS 模拟器并运行。真机运行需自行在 Xcode 中配置 Team。
 
-首页提供两个纵向排列的入口：「打开演示」继续使用原有导航栈；「系统容器演示」全屏打开 `UITabBarController → UINavigationController → DemoPager`，其中 `DemoPager` 是 `PageViewController` 的子类。系统标签分为「联动演示」和「布局说明」，两个标签各自持有导航控制器，均可通过「关闭」回到首页。实现见 [DemoSystemContainer.swift](Examples/StickyPagerDemo/StickyPagerDemo/DemoSystemContainer.swift)。
+从首页选择「打开演示」会进入原有导航栈。选择「系统容器演示」会全屏打开 `UITabBarController → UINavigationController → DemoPager`，其中 `DemoPager` 是 `PageViewController` 的子类。系统标签包括「联动演示」「布局说明」「标签分页」「嵌套分页」，各自持有导航控制器，均可通过「关闭」回到首页。实现见 [DemoSystemContainer.swift](Examples/StickyPagerDemo/StickyPagerDemo/DemoSystemContainer.swift)。
 
 系统容器场景把状态移到导航栏并隐藏原有底部工具栏，便于观察系统 Tab Bar 的安全区域贡献。Header 背景及子页面根视图仍延伸到容器边界，组件标签栏在顶部安全区域下缘吸顶；列表保留 UIKit 自动 `adjustedContentInset` 和滚动指示器安全区域处理，不手动叠加系统栏高度。系统标签控件可位于底部、iPad 顶部或 Duo 侧边，布局与验证以实际安全区域和控件 frame 为准，不仅凭设备方向推断其位置。「页面」菜单仍可切换 Header 类型、高度和页面配置。
 

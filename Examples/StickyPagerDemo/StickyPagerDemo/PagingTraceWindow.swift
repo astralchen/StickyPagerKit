@@ -5,6 +5,8 @@ import UIKit
 /// --cancel-pan-regression 在真实拖动中取消 pan。
 @MainActor
 final class PagingTraceWindow: UIWindow {
+    /// 回归页可在 UIKit 分发真实触摸后采样，包括原生 pan 不开始的触摸。
+    var didDispatchTouch: ((UITouch) -> Void)?
     private weak var observedPan: UIPanGestureRecognizer?
     private var cancelledSequence = -1
     private var cancelledOffsets: [CGFloat] = []
@@ -103,6 +105,9 @@ final class PagingTraceWindow: UIWindow {
         let nativeStartTime = CACurrentMediaTime()
         super.sendEvent(event)
         let handledTime = CACurrentMediaTime()
+        if let touch {
+            didDispatchTouch?(touch)
+        }
         guard let touch, let paging = pagingView(in: self), samples.count < 256 else {
             return
         }

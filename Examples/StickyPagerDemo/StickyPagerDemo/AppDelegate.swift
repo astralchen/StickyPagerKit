@@ -61,24 +61,49 @@ final class DemoLauncher: UIViewController {
         nestedButton.addAction(UIAction { [weak self] _ in
             self?.navigationController?.pushViewController(NestedDemoPager(), animated: true)
         }, for: .touchUpInside)
-        let entries = [button, systemButton, bounceButton, noHeaderButton, nestedButton]
+        let tabPages = [false, true].map { nested in
+            let entry = UIButton(type: .system)
+            entry.setTitle(nested ? "标签分页 · 嵌套" : "标签分页 · 无嵌套", for: .normal)
+            entry.accessibilityIdentifier = nested ? "demo.tabPage.nested" : "demo.tabPage.single"
+            entry.addAction(UIAction { [weak self] _ in
+                self?.navigationController?.pushViewController(TabPageDemo(nested: nested), animated: true)
+            }, for: .touchUpInside)
+            return entry
+        }
+        let entries = [button, systemButton, bounceButton, noHeaderButton, nestedButton] + tabPages
         let stack = UIStackView(arrangedSubviews: entries)
         stack.axis = .vertical
         stack.alignment = .center
         stack.spacing = 24
         stack.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(stack)
+        let scroll = UIScrollView()
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(scroll)
+        scroll.addSubview(stack)
         for entry in entries {
             entry.titleLabel?.adjustsFontForContentSizeCategory = true
             entry.titleLabel?.numberOfLines = 0
             entry.titleLabel?.textAlignment = .center
             entry.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
         }
+        let safe = view.safeAreaLayoutGuide
+        let content = scroll.contentLayoutGuide
+        let frame = scroll.frameLayoutGuide
+        let fitHeight = content.heightAnchor.constraint(equalTo: frame.heightAnchor)
+        fitHeight.priority = .defaultLow
         NSLayoutConstraint.activate([
-            stack.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor),
-            stack.centerYAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerYAnchor),
-            stack.leadingAnchor.constraint(greaterThanOrEqualTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 20),
-            stack.trailingAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -20)
+            scroll.topAnchor.constraint(equalTo: safe.topAnchor),
+            scroll.leadingAnchor.constraint(equalTo: safe.leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: safe.trailingAnchor),
+            scroll.bottomAnchor.constraint(equalTo: safe.bottomAnchor),
+            content.widthAnchor.constraint(equalTo: frame.widthAnchor),
+            content.heightAnchor.constraint(greaterThanOrEqualTo: frame.heightAnchor),
+            fitHeight,
+            stack.centerXAnchor.constraint(equalTo: content.centerXAnchor),
+            stack.centerYAnchor.constraint(equalTo: content.centerYAnchor),
+            stack.topAnchor.constraint(greaterThanOrEqualTo: content.topAnchor, constant: 12),
+            stack.leadingAnchor.constraint(greaterThanOrEqualTo: content.leadingAnchor, constant: 20),
+            stack.trailingAnchor.constraint(lessThanOrEqualTo: content.trailingAnchor, constant: -20)
         ])
     }
 }
