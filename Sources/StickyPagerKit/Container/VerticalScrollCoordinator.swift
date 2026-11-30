@@ -65,6 +65,8 @@ internal final class VerticalScrollCoordinator {
         let scroll: UIScrollView?
         switch record.scrollViewSelection.mode {
         case .automatic:
+            record.needsMountedScrollViewDiscovery = root.window == nil && !(root is UIScrollView) &&
+                !(record.controller is PageViewController)
             scroll = record.controller is PageViewController ? nil : ScrollViewDiscovery.find(in: root)
         case .unbound:
             scroll = nil

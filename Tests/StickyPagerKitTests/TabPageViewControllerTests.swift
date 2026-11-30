@@ -4,6 +4,85 @@ import XCTest
 
 @MainActor
 final class TabPageViewControllerTests: XCTestCase {
+    func testCollectionAndConstrainedPageKeepTheirGeometryWhileSliding() throws {
+        let window = TestWindow(frame: CGRect(x: 0, y: 0, width: 951, height: 669))
+        let pager = TabPageViewController()
+        pager.additionalSafeAreaInsets.right = 84
+        let collection = GeometryCollectionPage()
+        let plain = UIViewController()
+        let button = UIButton(type: .system)
+        plain.view.addSubview(button)
+        button.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            button.leadingAnchor.constraint(equalTo: plain.view.safeAreaLayoutGuide.leadingAnchor),
+            button.trailingAnchor.constraint(equalTo: plain.view.safeAreaLayoutGuide.trailingAnchor),
+            button.centerYAnchor.constraint(equalTo: plain.view.centerYAnchor),
+            button.heightAnchor.constraint(equalToConstant: 88)
+        ])
+        let source = Pages([collection, plain])
+        pager.dataSource = source
+        let tabs = UITabBarController()
+        tabs.viewControllers = [UINavigationController(rootViewController: pager), UIViewController()]
+        window.rootViewController = tabs
+        window.showForTesting()
+        defer { window.closeForTesting() }
+        pager.reloadData()
+        pager.setSelectedIndex(1, animated: false)
+        window.showForTesting()
+        let buttonWidth = button.bounds.width
+        pager.setSelectedIndex(0, animated: false)
+        window.showForTesting()
+        let cell = try XCTUnwrap(collection.collectionView.cellForItem(at: IndexPath(item: 0, section: 0)))
+        let cellWidth = cell.bounds.width
+        let viewport = pager.pages.scroll
+        let width = viewport.bounds.width
+        XCTAssertGreaterThan(cellWidth, 0)
+        XCTAssertGreaterThan(buttonWidth, 0)
+        for target in [1, 0] {
+            pager.setSelectedIndex(target, animated: true)
+            var intermediate = 0
+            let deadline = Date(timeIntervalSinceNow: 3)
+            while pager.selectedIndex != target, Date() < deadline {
+                RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.008))
+                let offset = viewport.contentOffset.x
+                guard offset > 1, offset < width - 1 else {
+                    continue
+                }
+                intermediate += 1
+                // 每次强制业务布局重测尺寸，避免只验证到 collection 缓存的旧 attributes。
+                collection.collectionView.collectionViewLayout.invalidateLayout()
+                collection.collectionView.layoutIfNeeded()
+                XCTAssertEqual(cell.bounds.width, cellWidth, accuracy: 0.01)
+                XCTAssertEqual(button.bounds.width, buttonWidth, accuracy: 0.01)
+                XCTAssertTrue(collection.parent === pager)
+                XCTAssertTrue(plain.parent === pager)
+                XCTAssertEqual(plain.view.safeAreaInsets.right, pager.view.safeAreaInsets.right, accuracy: 0.01)
+                let visibleX = width - offset
+                let viewportX = viewport.convert(viewport.bounds, to: window).minX
+                let pageX = plain.view.convert(plain.view.bounds, to: window).minX
+                XCTAssertEqual(pageX - viewportX, visibleX, accuracy: 0.01)
+                let cellX = cell.convert(cell.bounds, to: window).minX
+                XCTAssertEqual(
+                    cellX - viewportX,
+                    cell.convert(cell.bounds, to: collection.view).minX - offset,
+                    accuracy: 0.01
+                )
+                let point = CGPoint(x: (visibleX + width) / 2, y: button.convert(button.bounds, to: viewport).midY)
+                // 用滚动内容坐标检查命中，并检查真正提交给渲染器的实时页位置。
+                let contentPoint = CGPoint(x: point.x + offset, y: point.y)
+                if offset > width * 0.35 {
+                    XCTAssertTrue(viewport.hitTest(contentPoint, with: nil) === button)
+                }
+                if let layer = plain.view.layer.presentation(), let viewportLayer = viewport.layer.presentation() {
+                    let frame = layer.convert(layer.bounds, to: viewportLayer)
+                    XCTAssertEqual(frame.minX - viewportLayer.bounds.minX, visibleX, accuracy: 2)
+                }
+            }
+            XCTAssertEqual(pager.selectedIndex, target)
+            XCTAssertGreaterThan(intermediate, 0)
+        }
+    }
+
     func testDelegateBalancesCompletedCancelledAndReloadedTransitions() {
         let pager = TabPageViewController()
         let source = Pages([UIViewController(), UIViewController(), UIViewController()])
@@ -281,5 +360,42 @@ private final class RebuildingPages: TabPageViewControllerDataSource {
         list.contentSize = CGSize(width: 1, height: 3000)
         page.view = list
         return page
+    }
+}
+
+@MainActor
+private final class GeometryCollectionPage: UICollectionViewController, UICollectionViewDelegateFlowLayout {
+    init() {
+        let layout = UICollectionViewFlowLayout()
+        layout.sectionInsetReference = .fromSafeArea
+        super.init(collectionViewLayout: layout)
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError()
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        collectionView.register(UICollectionViewCell.self, forCellWithReuseIdentifier: "cell")
+    }
+
+    override func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int) -> Int {
+        1
+    }
+
+    override func collectionView(
+        _ collectionView: UICollectionView,
+        cellForItemAt indexPath: IndexPath
+    ) -> UICollectionViewCell {
+        collectionView.dequeueReusableCell(withReuseIdentifier: "cell", for: indexPath)
+    }
+
+    func collectionView(
+        _ collectionView: UICollectionView,
+        layout: UICollectionViewLayout,
+        sizeForItemAt indexPath: IndexPath
+    ) -> CGSize {
+        CGSize(width: collectionView.safeAreaLayoutGuide.layoutFrame.width - 16, height: 88)
     }
 }

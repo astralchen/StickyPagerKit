@@ -17,7 +17,7 @@ internal final class TabPagingCoordinator: NSObject, UIScrollViewDelegate {
     }
 
     private var cache: [AnyHashable: UIViewController] = [:]
-    private var childInsets: [ObjectIdentifier: TabPageChildInsets] = [:]
+    private var childInsets: [ObjectIdentifier: PageSafeArea] = [:]
     private var barInsets = UIEdgeInsets.zero
     func applyInsets(_ insets: UIEdgeInsets) {
         guard barInsets != insets else {
@@ -25,7 +25,7 @@ internal final class TabPagingCoordinator: NSObject, UIScrollViewDelegate {
         }
         barInsets = insets
         for binding in childInsets.values {
-            binding.update(insets)
+            binding.setBarContribution(insets)
         }
     }
 
@@ -200,13 +200,13 @@ internal final class TabPagingCoordinator: NSObject, UIScrollViewDelegate {
         }
         cache[id] = page
         host.addChild(page)
-        page.view.frame = viewportFrame(for: i)
         viewport.addSubview(page.view)
-        let binding = TabPageChildInsets(page: page)
+        let binding = PageSafeArea(controller: page)
         childInsets[ObjectIdentifier(page)] = binding
-        binding.update(barInsets)
+        binding.setBarContribution(barInsets)
+        scroll.place(page.view, at: viewportFrame(for: i), viewport: host.view, safeArea: binding)
         page.didMove(toParent: host)
-        page.view.layoutIfNeeded()
+        page.view.layoutIfNeededInWindow()
         if let state = history.removeValue(forKey: id), state.source !== page {
             restore(state, in: page)
         }
@@ -305,8 +305,8 @@ internal final class TabPagingCoordinator: NSObject, UIScrollViewDelegate {
                 continue
             }
             let rect = viewportFrame(for: i)
-            if page.view.frame != rect {
-                page.view.frame = rect
+            if let host, let binding = childInsets[ObjectIdentifier(page)] {
+                scroll.place(page.view, at: rect, viewport: host.view, safeArea: binding)
             }
         }
     }
@@ -452,7 +452,7 @@ internal final class TabPagingCoordinator: NSObject, UIScrollViewDelegate {
         }
         // UIKit 根据子页的出现状态提供安全区。在提交选择前结算最终尺寸。
         next.view.setNeedsLayout()
-        next.view.layoutIfNeeded()
+        next.view.layoutIfNeededInWindow()
         host.refreshExternalBars()
         synchronize(animated: animated)
         clickOrigin?.completeUserSelection()
@@ -499,7 +499,7 @@ internal final class TabPagingCoordinator: NSObject, UIScrollViewDelegate {
             beginPageAppearance(to: next, animated: true)
             if next.view.safeAreaInsets.top == 0, host.view.safeAreaInsets.top + next.additionalSafeAreaInsets.top > 0 {
                 next.view.setNeedsLayout()
-                next.view.layoutIfNeeded()
+                next.view.layoutIfNeededInWindow()
             }
             let progress = min(1, abs(position - CGFloat(index)) / CGFloat(abs(target - index)))
             for bar in host.bars {
@@ -555,6 +555,7 @@ internal final class TabPagingCoordinator: NSObject, UIScrollViewDelegate {
         pageAppearance = (old, next)
         old.beginAppearanceTransition(false, animated: animated)
         next.beginAppearanceTransition(true, animated: animated)
+        (next.viewIfLoaded?.superview as? PageSlotView)?.layoutAppearingPage()
     }
 
     private func finishPageAppearance(committing: Bool) {

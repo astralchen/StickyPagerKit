@@ -76,12 +76,16 @@ internal final class PageLayoutCoordinator {
                 return
             }
             host.view.setNeedsLayout()
+            guard host.view.window != nil else {
+                self.isTransitioningSize = false
+                return
+            }
             host.view.layoutIfNeeded()
             for record in host.records.values {
                 host.vertical.align(record)
                 // 恢复 offset 可能触发自适应列表再次布局；在转场保护结束前消化回写。
                 record.controller.view.setNeedsLayout()
-                record.controller.view.layoutIfNeeded()
+                record.controller.view.layoutIfNeededInWindow()
                 if let binding = record.binding {
                     // 延迟行高结算也可能缩短范围；保存新底部，避免下次缩放恢复过期位置。
                     host.store.clampPosition(
@@ -100,7 +104,7 @@ internal final class PageLayoutCoordinator {
     }
 
     func layoutSubviews() {
-        guard let host else {
+        guard let host, host.view.window != nil else {
             return
         }
         // UIKit 的内容方向不自动传递到整棵子树；呈现层保持原容器的方向。
@@ -158,11 +162,12 @@ internal final class PageLayoutCoordinator {
             }
             // UIKit 也会在回顶动画中请求常规布局。离屏页等到再次进入视口才跟随 Header，
             // 尺寸、安全区折叠范围及页面物理顺序变化仍在本次布局处理。
-            let frame = record.controller.view.frame
+            let root = record.controller.view!
+            let frame = (root.superview as? PageSlotView)?.frame ?? root.frame
             guard sizeChanged || scrollRangeChanged || rangeChanged || index == host.selectedIndex ||
                 frame.intersects(host.pagingView.bounds) || frame.minX != physicalIndex(index) * pageFrame.width else {
                 // 业务请求的内部布局仍在当前防重入范围内结算，保留页面已有的 frame 和 inset。
-                record.controller.view.layoutIfNeeded()
+                record.controller.view.layoutIfNeededInWindow()
                 continue
             }
             layoutPage(record, at: index, layout: l)
@@ -170,7 +175,7 @@ internal final class PageLayoutCoordinator {
                 host.vertical.align(record)
                 // inset 与定位会触发 UITableView 的行高结算；完成布局后再恢复契约中的内容位移。
                 record.binding?.scrollView.setNeedsLayout()
-                record.binding?.scrollView.layoutIfNeeded()
+                record.binding?.scrollView.layoutIfNeededInWindow()
                 if sizeChanged, let binding = record.binding {
                     // 放大视口可能缩短可滚动范围；同步保存位置，避免切页后恢复到旧底部以外。
                     host.store.clampPosition(for: id, maximum: max(0, binding.maximumPosition - scrollRange))
@@ -205,7 +210,7 @@ internal final class PageLayoutCoordinator {
             host.vertical.align(record)
         }
         host.view.setNeedsLayout()
-        host.view.layoutIfNeeded()
+        host.view.layoutIfNeededInWindow()
         host.vertical.publishHeader()
     }
 
@@ -282,13 +287,14 @@ internal final class PageLayoutCoordinator {
                 )
         }
         let updates = {
-            record.controller.view.frame = PageGeometry.pageFrame(
+            let frame = PageGeometry.pageFrame(
                 physicalIndex: self.physicalIndex(index),
                 viewport: host.pagingView.bounds.size,
                 top: inset
             )
             record.safeArea.setTopContribution(layout.tabBarHeight)
-            record.controller.view.layoutIfNeeded()
+            host.pagingView.place(record.controller.view, at: frame, viewport: host.view, safeArea: record.safeArea)
+            record.controller.view.layoutIfNeededInWindow()
         }
         if let binding = record.binding {
             binding.layoutPage(
@@ -300,6 +306,14 @@ internal final class PageLayoutCoordinator {
             )
         } else {
             updates()
+        }
+
+        // 自定义页面可能在首次布局时才创建列表。挂载后的这次布局完成后复核自动发现。
+        if record.needsMountedScrollViewDiscovery, record.controller.view.window != nil {
+            record.needsMountedScrollViewDiscovery = false
+            if record.scrollViewSelection.mode == .automatic {
+                host.vertical.bind(record)
+            }
         }
     }
 

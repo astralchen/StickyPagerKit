@@ -42,6 +42,32 @@ final class PageReentrancyTests: XCTestCase {
         pager.delegate = recorder
     }
 
+    func testFirstMountedLayoutDiscoversListCreatedDuringLayout() throws {
+        let source = ReentrantSource()
+        let pager = PageViewController()
+        source.onCreate = { _, page in
+            page.loadViewIfNeeded()
+            page.scroll.removeFromSuperview()
+            page.onLayout = { [weak page] in
+                guard let page else {
+                    return
+                }
+                page.onLayout = nil
+                page.view.addSubview(page.scroll)
+            }
+        }
+        pager.dataSource = source
+        pager.reloadData()
+        XCTAssertNil(pager.currentScrollView)
+
+        let window = TestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        window.rootViewController = pager
+        window.showForTesting()
+        defer { window.closeForTesting() }
+        let page = try XCTUnwrap(pager.currentRecord?.controller as? ReentrantPage)
+        XCTAssertTrue(pager.currentScrollView === page.scroll)
+    }
+
     private func assertSelection(_ id: Int?, file: StaticString = #filePath, line: UInt = #line) {
         let index = id.flatMap { source.ids.firstIndex(of: $0) }
         XCTAssertEqual(pager.selectedIndex, index, file: file, line: line)

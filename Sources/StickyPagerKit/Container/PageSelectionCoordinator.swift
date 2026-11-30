@@ -247,7 +247,7 @@ internal final class PageSelectionCoordinator {
             animated: false
         )
         host.view.setNeedsLayout()
-        host.view.layoutIfNeeded()
+        host.view.layoutIfNeededInWindow()
         host.evictPages()
         if let next, oldID != nextID || oldIndex != next {
             host.delegate?.pageViewController(host, didSelectPageAt: next)
@@ -313,7 +313,7 @@ internal final class PageSelectionCoordinator {
             return
         }
         host.vertical.stopAnimation(settlingTopBounce: true)
-        host.view.layoutIfNeeded()
+        host.view.layoutIfNeededInWindow()
         guard generation == selectionGeneration, let index = host.store.snapshot.index(of: id) else {
             return
         }
@@ -454,6 +454,7 @@ internal final class PageSelectionCoordinator {
                 context.outgoing?.controller.beginAppearanceTransition(false, animated: animated)
                 context.incomingBegan = true
                 incoming.controller.beginAppearanceTransition(true, animated: animated)
+                (incoming.controller.viewIfLoaded?.superview as? PageSlotView)?.layoutAppearingPage()
             }
             if generation != selectionGeneration, transition === context {
                 finishTransition(commit: false)

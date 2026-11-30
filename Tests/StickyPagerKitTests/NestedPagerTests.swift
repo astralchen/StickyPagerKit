@@ -58,23 +58,32 @@ final class NestedPagerTests: XCTestCase {
         defer { window.closeForTesting() }
         outer.reloadData()
         window.layoutIfNeeded()
-        let outerViewport = try XCTUnwrap(inner.view.superview)
-        let innerViewport = try XCTUnwrap(cached.view.superview)
+        // 侧向安全区下，分页槽位于业务根视图与挂载宿主之间。
+        // 这里验证共享视口身份、直接挂载以及淘汰后的移除。
+        func mountingParent(of page: UIViewController) -> UIView? {
+            let parent = page.view.superview
+            if let slot = parent as? PageSlotView {
+                return slot.superview
+            }
+            return parent
+        }
+        let outerViewport = try XCTUnwrap(mountingParent(of: inner))
+        let innerViewport = try XCTUnwrap(mountingParent(of: cached))
         XCTAssertTrue(outerViewport.superview === outer.pagingView)
         XCTAssertTrue(innerViewport.superview === inner.pagingView)
-        XCTAssertTrue(nestedChild.view.superview === innerViewport)
+        XCTAssertTrue(mountingParent(of: nestedChild) === innerViewport)
 
         outer.setSelectedIndex(1, animated: false)
         XCTAssertNil(inner.parent)
         XCTAssertNil(outerViewport.superview)
-        XCTAssertTrue(cached.view.superview === inner.pagingView)
-        XCTAssertTrue(nestedChild.view.superview === innerViewport)
+        XCTAssertTrue(mountingParent(of: cached) === inner.pagingView)
+        XCTAssertTrue(mountingParent(of: nestedChild) === innerViewport)
 
         navigation.pushViewController(inner, animated: false)
         window.layoutIfNeeded()
         scroll.contentOffset.y = 300 - scroll.adjustedContentInset.top
         inner.setSelectedIndex(2, animated: false)
-        XCTAssertTrue(fresh.view.superview === inner.pagingView)
+        XCTAssertTrue(mountingParent(of: fresh) === inner.pagingView)
         inner.setSelectedIndex(0, animated: false)
         XCTAssertEqual(scroll.contentOffset.y + scroll.adjustedContentInset.top, 300, accuracy: 1)
         inner.maximumCachedPageCount = 1
@@ -94,7 +103,7 @@ final class NestedPagerTests: XCTestCase {
         }
         outer.setSelectedIndex(0, animated: false)
         XCTAssertTrue(inner.parent === outer)
-        XCTAssertTrue(cached.view.superview?.superview === inner.pagingView)
+        XCTAssertTrue(mountingParent(of: cached)?.superview === inner.pagingView)
         XCTAssertEqual(inner.selectedIndex, 2, "回挂同一实例应保留独立使用时选中的页面")
         inner.setSelectedIndex(0, animated: false)
         XCTAssertEqual(scroll.contentOffset.y + scroll.adjustedContentInset.top, 300, accuracy: 1)

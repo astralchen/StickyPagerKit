@@ -984,12 +984,17 @@ open class TabBar: UIView {
 
     @discardableResult
     private func applyContentMeasurement(width: CGFloat) -> Bool {
+        let previous = appliedContentMeasurement
         guard let measurement = measureContents(width: width), contentResolver.apply(measurement) else {
             return false
         }
         tabLayout.itemWidths = measurement.itemWidths
         tabLayout.configuration = measurement.layoutConfiguration
-        customViewsNeedUpdate = true
+        // 内置标题不依赖视口宽度。侧栏动画只改变项宽时，继续使用正在显示的按钮配置。
+        if contentStyle == .custom || previous?.revision != measurement.revision
+            || previous?.direction != measurement.direction {
+            customViewsNeedUpdate = true
+        }
         return true
     }
 

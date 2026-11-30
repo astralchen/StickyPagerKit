@@ -659,7 +659,7 @@ internal final class ScrollBinding {
         let wasUpdating = updating
         updating = true
         UIView.performWithoutAnimation {
-            scrollView.layoutIfNeeded()
+            scrollView.layoutIfNeededInWindow()
             guard !detached, pendingRetraction?.generation == pending.generation else {
                 return
             }

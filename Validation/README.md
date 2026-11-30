@@ -1,10 +1,42 @@
 # StickyPagerKit 验证记录
 
-验证日期：2026-10-15 至 2026-11-28。范围为首版框架、Demo 和本仓库测试。各次结果与运行时源码 SHA-256 绑定；工程迁移前后的结果分别记录。
+验证日期：2026-10-15 至 2026-11-29。范围为首版框架、Demo 和本仓库测试。各次结果与运行时源码 SHA-256 绑定；工程迁移前后的结果分别记录。
 
 各节的源码一致性、提交状态和未覆盖范围均以对应验证阶段结束时为准。`Validation/Results/` 与 `Validation/Products/` 中的原始证据保留在本地忽略目录，不随 Git 提交分发。
 
 阶段导航：[SPTabBar P0～P4 契约与验收索引](SPTabBar-Contract-Acceptance.md)；[P5C2～P5C4 实验归档](Experiments/P5C2-P5C4/README.md)。历史节中的旧文件路径和当时提交状态保持原样，迁移后的文件位置见归档来源清单。
+
+## 2026-11-29 系统侧栏开合时的标签标题重影
+
+iPhone Duo（iOS 27.2 模拟器）横屏，QuickLayoutKit Demo「山野里的周末」。冷启动进入后直接开合侧栏，旧版只观察到重复配置。先在「路线」「看点」间来回慢拖，再依次点击「看点」「路线」，随后用系统按钮展开、收起侧栏两轮，旧版四次都能看到两份「路线」。收起与展开时单项宽分别为 278.33 pt 和 189.56 pt。[同位置逐帧对照](Results/tab-title-fixed-1129/sidebar/sidebar-before-after.png) · [两轮开合的逐帧统计](Results/tab-title-fixed-1129/sidebar/sidebars.json)
+
+旧版在侧栏的 0.5 秒系统动画中执行 `TabBar.applyContentLayout` → `updateVisibleCells` → `TabContentView.applyConfiguration`。UIButton 更新标题时向已交互标签的 UILabel 添加了 8 次同长的 `CATransition`。四次侧栏转场的中间采样中，「路线」文字最大跨度为 70.33 pt。修复后相同操作中该类转场为 0 次，43 个中间样本的最大文字跨度为 29 pt，均只看到一份标题。[修复前录屏](Results/tab-title-fixed-1129/sidebar/routes-before/ui.mov) · [修复前调用栈](Results/tab-title-fixed-1129/sidebar/routes-before/trace.txt) · [修复后录屏](Results/tab-title-fixed-1129/sidebar/routes-fixed/ui.mov) · [修复后调用栈](Results/tab-title-fixed-1129/sidebar/routes-fixed/trace.txt)
+
+针对「仅改变标准标签宽度」的库用例在旧版收窄、恢复时分别测得累计重配 1、2 次，修复后均为 0；真实标题变更仍刷新。iPhone 17（iOS 27.2 模拟器）30 组 TabBar 测试共 284 项，批量运行 283 项通过，1 项因测试宿主已进入后台未通过，另记录到 2 条 appearance 配对警告。同一构建单独复跑该失败项及两条警告对应的用例，3 项均通过，复跑日志未出现该警告。[旧版回归结果](Results/tab-title-before-1129/Result.xcresult) · [修复后批量结果](Results/tab-title-fixed-1129/Result.xcresult) · [前台场景复跑](Results/tab-title-fixed-1129/ForegroundRetry.xcresult) · [两条警告对应的复跑](Results/tab-title-fixed-1129/AppearanceRetry.xcresult)
+
+## 2026-11-29 原生分页坐标和横向安全区
+
+在 iPhone Duo（iOS 27.2 模拟器）横屏打开 QuickLayoutKit Demo「山野里的周末」，通过 XCTest 在「路线」和「看点」间双向慢拖、松手减速，并分别点击两个标签。分页偏移发生变化时，采集可见页首个可见 cell 的宽度及其原生窗口坐标。列表宽 951 pt，右安全区 84 pt。路线 242 条、看点 241 条样本的行宽全部为 847 pt。拖动中分别采到 153、153 条，减速中分别采到 54、54 条。[宽度与坐标统计](Results/duo-native-appearance-1129/trail/width-coordinates.json) · [原始样本](Results/duo-native-appearance-1129/trail/samples.json) · [原 Demo UI 测试](Results/duo-native-appearance-1129/trail/Result.xcresult)
+
+以分页视口在窗口中的左边为原点，页面的预期横坐标为页面起点减去滚动偏移，cell 的预期横坐标再加它在列表内的横坐标。所有样本中，通过 `UIView.convert` 取得的页面和 cell 窗口横坐标与预期值的最大绝对误差均为 0 pt。两页的直接父控制器在全部样本中均为原分页控制器。[采样代码](Results/duo-native-appearance-1129/trail/record.lldb) · [计算方式](Results/duo-native-appearance-1129/trail/analyze.py)
+
+在原 Demo 新建指南后，激活「看点」标签，在同一回调内把原生偏移精确设为 8⅓ pt。以分页视口左边为原点，两页横坐标分别为 −8⅓ 和 942⅔ pt，首个 cell 横坐标分别为 11⅔ 和 962⅔ pt，两行均宽 847 pt。修复前在这一位置，进入页的行宽为 867 pt，右安全区为 0。框架现在在目标页开始 appearance 时同步完成首次布局。[首次进入定点数据](Results/duo-native-appearance-1129/trail/first-entry.json) · [定点采样代码](Results/duo-native-appearance-1129/trail/first-entry.lldb)
+
+同一版本在 iPhone Duo 通过 12 项框架聚焦测试和 1 项组合布局边缘交接 UI 测试，覆盖左右安全区、LTR/RTL、自定义页面边距、业务决定宽度的 UICollectionView、普通子视图命中、嵌套横向分区边界交接。iPhone 17（iOS 27.2 模拟器）按颜色序列测试的要求关闭测试宿主的 Main Thread Checker，完整库测试 530/530 通过。[Duo 聚焦测试](Results/duo-native-appearance-1129/duo/summary.json) · [组合布局手势](Results/duo-native-appearance-1129/section/summary.json) · [完整库测试](Results/duo-native-appearance-1129/full/summary.json)
+
+## 2026-11-28 横向翻页期间的页面安全区与 cell 宽度
+
+在 iPhone Duo（iOS 27.2 模拟器）横屏打开 QuickLayoutKit Demo「山野里的周末」。修复前，列表全宽 951 pt，停稳时行宽 847 pt，在不同分页偏移处曾测得 827、876、911 pt。修复后，使用 XCTest 慢拖往返并点击「看点」「路线」切页，四次目标页选中断言全部通过。在原页面记录了 585 条可见 cell 样本（路线 293、看点 292），每页都包含 201 条拖动样本和 54 条减速样本。两页各覆盖 273 个不同水平偏移，所有样本的列表宽均为 951 pt、右安全区均为 84 pt、行宽均为 847 pt。[采样摘要](Results/duo-page-local-coordinates-1128/trail-demo/trail-width-summary.json) · [原始采样](Results/duo-page-local-coordinates-1128/trail-demo/trail-final-samples.json) · [原 Demo UI 测试](Results/duo-page-local-coordinates-1128/trail-demo/Result.xcresult)
+
+iPhone Duo 框架聚焦测试 11/11 通过。覆盖左右侧安全区、LTR/RTL、分页取消、嵌套缓存页、由业务代理按安全区计算宽度的 UICollectionView、约束到安全区的普通视图、转场中的命中测试和呈现位置。iPhone 17（iOS 27.2 模拟器）使用同一份库测试产物跑完整套件，按颜色测量测试的约定关闭 Main Thread Checker。本次未在真机或 iOS 15 上验证。[Duo 聚焦结果](Results/duo-page-local-coordinates-1128/summary.json) · [全量测试结果](Results/duo-page-local-coordinates-1128/full-library/summary.json)
+
+## 2026-11-28 分页列表进入窗口前的布局
+
+QuickLayoutKit Demo 保留指南在 `viewDidLoad()` 调用 `reloadData()` 的写法。修复前，从 iPhone Duo（iOS 27.2 模拟器）侧栏首次打开指南，符号断点停在分页容器为第 0 页调用 `layoutIfNeeded()` 的位置。独立框架用例在挂载前重载和切页时也复现了同一条 UITableView 警告。[修复前调用栈](Results/quicklayout-duo-offwindow-1128/ql-duo-trail-warning-stack.log) · [修复前框架用例](Results/duo-offwindow-red-1128/xcodebuild.log)
+
+Demo 通过本地包构建后，两次独立启动都从侧栏进入指南、路线和景点详情，完成侧栏切换。两个进程的目标警告分别为 0 次。另一次目录滑动未点中指南，未计入有效复现。Duo 框架用例 2/2 通过，分别覆盖挂载前重载及切页、首次布局才创建的列表自动绑定。[Demo 首批运行](Results/quicklayout-duo-offwindow-1128/ql-local-sticky-duo-ui.log) · [补跑](Results/quicklayout-duo-offwindow-1128/ql-local-sticky-duo-sidebar-final.log) · [进程日志计数](Results/quicklayout-duo-offwindow-1128/ql-local-sticky-duo-warning-counts.json) · [Duo 框架结果](Results/duo-offwindow-final-1128/summary.json)
+
+iPhone 17（iOS 27.2 模拟器）完整库测试首轮 521/528 通过。一项新增测试使用了分页视口的局部坐标，已改为在容器坐标中比较。另六项颜色采样测试要求宿主关闭 Main Thread Checker。以最终断言和采样配置单独复跑这七项，7/7 通过。[全量结果](Results/offwindow-library-1128/summary.json) · [七项复测](Results/offwindow-library-recheck-1128/summary.json)
 
 ## 2026-11-28 标签分页复用「打开演示」的子页面
 

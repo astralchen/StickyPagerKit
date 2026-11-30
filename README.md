@@ -174,7 +174,7 @@ final class Channels: TabPageViewController, TabPageViewControllerDataSource {
 - `setSelectedIndex(_:animated:)`：越界请求忽略。相邻选择在 `animated: true` 时滚动切页；非相邻选择直接显示目标页，不加载或滚过中间页，仅标签栏执行同步动画。新请求取消未完成的旧转场；已经直达并提交的页面会正常发送一次选中回调。`animated: false` 同时关闭内容页和标签栏动画。
 - `isPagingEnabled`：控制横向滑动，标签点击和程序化切页仍然可用。
 - `maximumCachedPageCount`：默认 3，最小有效值为 1；转场期间保护当前页、目标页及最多两个可见中间页，允许暂时超过限制。
-- `reloadData()`：同步读取完整快照，稳定标识相同则复用已有控制器。
+- `reloadData()`：同步读取完整快照，稳定标识相同则复用已有控制器。可以在 `viewDidLoad()` 中调用。容器同步确定选中页，待视图进入窗口后再布局列表单元格。
 - `setScrollView(_:forPageAt:)`：指定页面视图树内的滚动视图；nil 恢复自动发现。
 - `setScrollViewBinding(_:forPageAt:)`：设置 `.automatic`、`.unbound` 或 `.explicit(scrollView)`；未加载页也在首次绑定前应用。
 - `rediscoverScrollView(forPageAt:)`：按已有选择重新检查列表，不取消明确不绑定或显式指定。
@@ -710,6 +710,8 @@ Header 内部由禁用用户滚动的 `UIScrollView` 承载，其 `contentOffset
 在导航容器内展示全屏 Header 时，宿主需允许根视图向顶部延伸。iOS 26+ 保留系统导航栏外观即可，避免透明 `UIBarAppearance` 定制干扰原生效果；旧系统可配置当前页面的透明导航外观，并按需求处理 Header 前景内容在导航栏下方的裁剪。Demo 已实现这两条路径，框架不修改业务导航栏外观。
 
 `viewControllerAt` 返回的内容页根视图铺满容器宽度并延伸至容器底边，不扣除左右及底部 Safe Area；容器全屏显示时即与屏幕左右边界和底边对齐，嵌入较窄的父容器时以实际容器宽度为准。Header 展开、折叠及切页时保持这些边界。横向分页步长随容器宽度更新。页面背景可铺满根视图，普通页面的文字和按钮应使用 `safeAreaLayoutGuide` 避让安全区域，滚动内容按 UIKit 的 `adjustedContentInset` 及业务指定的 inset 调整策略避让。框架保留业务配置；使用 `.never` 的主要滚动视图由框架补足标签栏遮挡，但仍需业务自行处理系统安全区域。直接把固定控件约束到根视图 `topAnchor` 会进入标签栏覆盖区域；需要避让的控件应使用 `safeAreaLayoutGuide.topAnchor`。原先按标签栏底部作为根视图起点手写 frame 的页面，应改为依据新的根视图范围与 Safe Area 布局。
+
+分页视口存在侧向安全区时，页面随原生 `UIScrollView` 滚动。分页容器在业务根视图外增加一层普通 `UIView`，按横向偏移补足子页的侧向安全区。对启用了 `insetsLayoutMarginsFromSafeArea` 的根视图，横移期间由这一层传递布局边距，页面停稳或移除时恢复根视图原有的边距继承设置。业务控制器仍是原分页控制器的直接子控制器。手势拖动、减速和点击标签切页时，业务均可使用 `UIView.convert` 取得页面及其子视图的实际位置。
 
 使用 `UICollectionViewFlowLayout` 的网格页还需让 Cell 布局遵循安全区域。Demo 将 `sectionInsetReference` 设为 `.fromSafeArea`，并按同一边界扣除 section 间距和列间距后计算三列宽度；在布局和安全区域变化时更新尺寸。仅保证 Collection View 根视图全宽，或直接用其 `bounds.width` 计算 Cell 宽度，并不能保证 Cell 内容避开横屏安全区域。
 

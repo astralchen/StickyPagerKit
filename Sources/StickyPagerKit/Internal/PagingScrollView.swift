@@ -5,14 +5,57 @@ internal final class PagingScrollView: UIScrollView, UIGestureRecognizerDelegate
     /// 嵌套子页沿用分页内容坐标，UIKit 按当前可见视口布局列表的滚动指示器。
     private var pagesView: UIView?
 
+    private let slots = NSHashTable<PageSlotView>.weakObjects()
+
+    func place(_ page: UIView, at frame: CGRect, viewport: UIView, safeArea: PageSafeArea) {
+        guard let parent = page.superview else {
+            return
+        }
+        let existing = parent as? PageSlotView
+        let insets = viewport.safeAreaInsets
+        if insets.left > 0 || insets.right > 0 {
+            let slot: PageSlotView
+            if let existing {
+                slot = existing
+            } else {
+                // 新页先在视口测量自己的系统边距，再进入滚动内容坐标。
+                var restingFrame = frame
+                restingFrame.origin.x = parent.bounds.minX
+                slot = PageSlotView(frame: restingFrame)
+                parent.insertSubview(slot, belowSubview: page)
+                slot.install(page, viewport: viewport, safeArea: safeArea)
+                guard page.superview === slot else {
+                    return
+                }
+                slots.add(slot)
+            }
+            if slot.frame != frame {
+                slot.frame = frame
+            }
+            if page.frame != slot.bounds {
+                page.frame = slot.bounds
+            }
+            slot.update()
+        } else {
+            if let existing, let host = existing.superview, let i = host.subviews.firstIndex(of: existing) {
+                host.insertSubview(page, at: i)
+            }
+            if page.frame != frame {
+                page.frame = frame
+            }
+        }
+    }
+
     func hostsPage(_ page: UIView) -> Bool {
-        guard let host = page.superview else {
+        let surface = page.superview as? PageSlotView ?? page
+        guard let host = surface.superview else {
             return false
         }
         return host === self || host === pagesView
     }
 
-    func mountPage(_ page: UIView, inViewport: Bool) {
+    func mountPage(_ root: UIView, inViewport: Bool) {
+        let page = root.superview as? PageSlotView ?? root
         guard inViewport else {
             if page.superview !== self {
                 addSubview(page)
@@ -41,13 +84,12 @@ internal final class PagingScrollView: UIScrollView, UIGestureRecognizerDelegate
     }
 
     func updatePagesViewport() {
-        guard let pagesView else {
-            return
+        if let pagesView, pagesView.bounds != bounds {
+            pagesView.bounds = bounds
+            pagesView.center = CGPoint(x: bounds.midX, y: bounds.midY)
         }
-        let viewport = bounds
-        if pagesView.bounds != viewport {
-            pagesView.bounds = viewport
-            pagesView.center = CGPoint(x: viewport.midX, y: viewport.midY)
+        for slot in slots.allObjects {
+            slot.update()
         }
     }
 

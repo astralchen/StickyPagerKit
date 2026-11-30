@@ -6,7 +6,7 @@ internal final class PageSafeArea {
     private weak var controller: UIViewController?
     private var observation: NSKeyValueObservation?
     private var baseInsets: UIEdgeInsets
-    private var topContribution: CGFloat = 0
+    private var contribution = UIEdgeInsets.zero
     private var updating = false
     private var notificationDepth = 0
     private var internalWriteDepth: Int?
@@ -35,8 +35,27 @@ internal final class PageSafeArea {
     }
 
     func setTopContribution(_ height: CGFloat) {
-        topContribution = max(0, height)
+        contribution.top = max(0, height)
         apply()
+    }
+
+    func setBarContribution(_ bars: UIEdgeInsets) {
+        contribution.top = bars.top
+        contribution.bottom = bars.bottom
+        apply()
+    }
+
+    func setHorizontalContribution(left: CGFloat, right: CGFloat) {
+        guard contribution.left != left || contribution.right != right else {
+            return
+        }
+        contribution.left = left
+        contribution.right = right
+        apply()
+    }
+
+    var businessInsets: UIEdgeInsets {
+        baseInsets
     }
 
     func detach() {
@@ -88,9 +107,18 @@ internal final class PageSafeArea {
 
     private func captureBase(from old: UIEdgeInsets?, current: UIEdgeInsets) {
         // 未修改 top 时，getter 中的标签栏贡献不能重复计入业务基准。
-        let top = old?.top == current.top ? baseInsets.top : current.top
-        baseInsets = current
-        baseInsets.top = top
+        if old?.top != current.top {
+            baseInsets.top = current.top
+        }
+        if old?.left != current.left {
+            baseInsets.left = current.left
+        }
+        if old?.right != current.right {
+            baseInsets.right = current.right
+        }
+        if old?.bottom != current.bottom {
+            baseInsets.bottom = current.bottom
+        }
     }
 
     private func apply() {
@@ -104,7 +132,10 @@ internal final class PageSafeArea {
         while pendingApply, let controller {
             pendingApply = false
             var insets = baseInsets
-            insets.top += topContribution
+            insets.top += contribution.top
+            insets.left += contribution.left
+            insets.bottom += contribution.bottom
+            insets.right += contribution.right
             guard controller.additionalSafeAreaInsets != insets else {
                 continue
             }

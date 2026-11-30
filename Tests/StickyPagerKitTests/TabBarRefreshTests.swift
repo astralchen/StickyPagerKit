@@ -155,6 +155,35 @@ final class TabBarRefreshTests: XCTestCase {
         }
     }
 
+    func testAnimatedViewportResizeKeepsVisibleStandardTitleConfigurations() throws {
+        let bar = mount()
+        bar.layoutConfiguration.itemSizing = .equal
+        settle(bar)
+        let list = collection(bar)
+        let path = IndexPath(item: 0, section: 0)
+        let first = try XCTUnwrap(list.cellForItem(at: path))
+        let diagnostics = TabColorDiagnostics()
+        let content = try XCTUnwrap(first.contentView as? any TabColorDiagnosing)
+        content.colorDiagnostics = diagnostics
+        let originalWidth = first.bounds.width
+        for width: CGFloat in [240, 320] {
+            UIView.animate(withDuration: 0.35) {
+                bar.frame.size.width = width
+                self.settle(bar)
+            }
+            XCTAssertTrue(list.cellForItem(at: path) === first)
+            XCTAssertEqual(diagnostics.statistics.baseConfigurationAssignments, 0)
+            if width == 240 {
+                XCTAssertLessThan(first.bounds.width, originalWidth)
+            } else {
+                XCTAssertEqual(first.bounds.width, originalWidth, accuracy: 0.01)
+            }
+        }
+        bar.items[0].title = "新路线"
+        settle(bar)
+        XCTAssertEqual(button(bar, 0).configuration?.title, "新路线")
+    }
+
     func testGeometryChangesStillInvalidateMeasurementAndReflow() {
         let bar = mount()
         for mutation in [

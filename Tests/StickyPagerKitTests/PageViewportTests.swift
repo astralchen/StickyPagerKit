@@ -4,6 +4,126 @@ import UIKit
 
 @MainActor
 final class PageViewportTests: XCTestCase {
+    func testInsetGroupedRowWidthsRemainStableAcrossHorizontalPaging() throws {
+        for rtl in [false, true] {
+            let window = TestWindow(frame: CGRect(x: 0, y: 0, width: 951, height: 669))
+            let pager = PageViewController()
+            let source = ViewportTableSource(rowCount: 3)
+            for page in source.pages {
+                page.tableStyle = .insetGrouped
+            }
+            let custom = source.pages[1]
+            custom.loadViewIfNeeded()
+            custom.view.directionalLayoutMargins = NSDirectionalEdgeInsets(
+                top: 11,
+                leading: 27,
+                bottom: 19,
+                trailing: 33
+            )
+            pager.view.semanticContentAttribute = rtl ? .forceRightToLeft : .forceLeftToRight
+            pager.dataSource = source
+            pager.headerView = UIView()
+            pager.layout = PageLayout(headerHeight: 178)
+            let tabs = UITabBarController()
+            tabs.viewControllers = [UINavigationController(rootViewController: pager), UIViewController()]
+            window.rootViewController = tabs
+            window.showForTesting()
+            defer { window.closeForTesting() }
+            pager.reloadData()
+            let tables = source.pages.map { $0.tableView! }
+            let originalWidth = pager.pagingView.bounds.width
+            for side in [
+                UIEdgeInsets(top: 0, left: 0, bottom: 0, right: 84),
+                UIEdgeInsets(top: 0, left: 64, bottom: 0, right: 0)
+            ] {
+                pager.additionalSafeAreaInsets = side
+                window.layoutIfNeeded()
+                // 首拖刚露出相邻页时取值，先不要用窗口布局或选中目标页预热它。
+                pager.setSelectedIndex(0, animated: false)
+                pager.setSelectedIndex(1, animated: true)
+                let firstOffset = rtl ? originalWidth - 8 : 8
+                pager.pagingView.contentOffset.x = firstOffset
+                let enteringWidth = try XCTUnwrap(tables[1].visibleCells.first).bounds.width
+                var widths: [CGFloat] = []
+                var margins: [UIEdgeInsets] = []
+                for index in tables.indices {
+                    pager.setSelectedIndex(index, animated: false)
+                    window.showForTesting()
+                    widths.append(try XCTUnwrap(tables[index].visibleCells.first).bounds.width)
+                    margins.append(tables[index].layoutMargins)
+                }
+                XCTAssertEqual(enteringWidth, widths[1], accuracy: 0.01)
+                for fraction in [0.99, 0.5, 0.05, 0.01, 0.5, 0.99, 1.0] {
+                    pager.pagingView.contentOffset.x = originalWidth * fraction
+                    window.showForTesting()
+                    for (index, table) in tables.enumerated() {
+                        let width = widths[index]
+                        XCTAssertTrue(source.pages[index].parent === pager)
+                        let x = table.convert(table.bounds, to: window).minX
+                        let viewportX = pager.pagingView.convert(pager.pagingView.bounds, to: window).minX
+                        let physicalIndex = rtl ? tables.count - 1 - index : index
+                        let expectedX = CGFloat(physicalIndex) * originalWidth - pager.pagingView.contentOffset.x
+                        XCTAssertEqual(x - viewportX, expectedX, accuracy: 0.01)
+
+                        XCTAssertEqual(table.layoutMargins.left, margins[index].left, accuracy: 0.01)
+                        XCTAssertEqual(table.layoutMargins.right, margins[index].right, accuracy: 0.01)
+                        XCTAssertEqual(table.layoutMargins.top, margins[index].top, accuracy: 0.01)
+                        XCTAssertEqual(table.layoutMargins.bottom, margins[index].bottom, accuracy: 0.01)
+                        if abs(expectedX) < originalWidth {
+                            XCTAssertEqual(table.safeAreaInsets.left, pager.view.safeAreaInsets.left, accuracy: 0.01)
+                            XCTAssertEqual(table.safeAreaInsets.right, pager.view.safeAreaInsets.right, accuracy: 0.01)
+                        }
+                        XCTAssertEqual(table.bounds.width, originalWidth, accuracy: 0.01)
+                        XCTAssertEqual(try XCTUnwrap(table.visibleCells.first).bounds.width, width, accuracy: 0.01)
+                        let row = table.rectForRow(at: IndexPath(row: 0, section: 0))
+                        XCTAssertGreaterThanOrEqual(row.minX + 0.01, side.left)
+                        XCTAssertLessThanOrEqual(row.maxX, originalWidth - side.right + 0.01)
+                    }
+                }
+            }
+            pager.dataSource = nil
+            pager.reloadData()
+            for table in tables {
+                XCTAssertNil(table.superview)
+                XCTAssertTrue(table.insetsLayoutMarginsFromSafeArea)
+            }
+        }
+    }
+
+    func testDetachedReloadAndSelectionLayOutTablesAfterMounting() throws {
+        let pager = PageViewController()
+        let source = ViewportTableSource(rowCount: 3)
+        pager.dataSource = source
+        pager.headerView = UIView()
+        pager.layout = PageLayout(headerHeight: 178)
+        pager.view.frame = CGRect(x: 0, y: 0, width: 951, height: 669)
+
+        for page in source.pages {
+            let table = try XCTUnwrap(page.tableView as? DeferredOffsetTableView)
+            table.onNextLayout = { [weak table] in
+                XCTAssertNotNil(table?.window, "分页容器不应在挂载前强制布局列表")
+            }
+        }
+        pager.reloadData()
+        XCTAssertEqual(pager.selectedIndex, 0)
+        pager.setSelectedIndex(1, animated: false)
+        XCTAssertEqual(pager.selectedIndex, 1)
+
+        let window = TestWindow(frame: pager.view.bounds)
+        window.rootViewController = pager
+        window.showForTesting()
+        defer { window.closeForTesting() }
+
+        for index in [1, 0] {
+            pager.setSelectedIndex(index, animated: false)
+            let table = try XCTUnwrap(source.pages[index].tableView as? DeferredOffsetTableView)
+            XCTAssertTrue(table.window === window)
+            XCTAssertNil(table.onNextLayout)
+            XCTAssertFalse(table.visibleCells.isEmpty)
+            XCTAssertEqual(table.convert(table.bounds, to: pager.view).minY, 178, accuracy: 1)
+        }
+    }
+
     func testPagingSharesTabHeightMeasurementAcrossVisiblePages() {
         for rtl in [false, true] {
             let window = TestWindow(frame: CGRect(x: 0, y: 0, width: 440, height: 956))
@@ -710,10 +830,11 @@ private final class ViewportTableSource: PageViewControllerDataSource {
 private final class ViewportTablePage: UITableViewController {
     var rowCount = 80
     var initialRowHeight: CGFloat?
+    var tableStyle: UITableView.Style = .plain
     var rowHeights: [Int: CGFloat] = [:]
 
     override func loadView() {
-        tableView = DeferredOffsetTableView(frame: .zero, style: .plain)
+        tableView = DeferredOffsetTableView(frame: .zero, style: tableStyle)
     }
 
     override func viewDidLoad() {
