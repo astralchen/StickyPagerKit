@@ -142,7 +142,7 @@ final class DemoPager: PageViewController, PageViewControllerDataSource, PageVie
         dataSource = self
         delegate = self
         if ProcessInfo.processInfo.arguments.contains("--hide-indicators-during-paging") {
-            scrollIndicatorVisibilityPolicy = .hideDuringPaging
+            hidesChildScrollIndicatorsDuringPaging = true
         }
         if ProcessInfo.processInfo.arguments.contains("--accessories") {
             DemoTabBarAccessories.install(on: tabBar, owner: self, leading: true, trailing: true)

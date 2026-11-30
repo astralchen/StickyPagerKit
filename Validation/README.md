@@ -1,10 +1,40 @@
 # StickyPagerKit 验证记录
 
-验证日期：2026-10-15 至 2026-11-29。范围为首版框架、Demo 和本仓库测试。各次结果与运行时源码 SHA-256 绑定；工程迁移前后的结果分别记录。
+验证日期：2026-10-15 至 2026-11-30。范围为首版框架、Demo 和本仓库测试。各次结果与运行时源码 SHA-256 绑定；工程迁移前后的结果分别记录。
 
 各节的源码一致性、提交状态和未覆盖范围均以对应验证阶段结束时为准。`Validation/Results/` 与 `Validation/Products/` 中的原始证据保留在本地忽略目录，不随 Git 提交分发。
 
 阶段导航：[SPTabBar P0～P4 契约与验收索引](SPTabBar-Contract-Acceptance.md)；[P5C2～P5C4 实验归档](Experiments/P5C2-P5C4/README.md)。历史节中的旧文件路径和当时提交状态保持原样，迁移后的文件位置见归档来源清单。
+
+## 2026-11-30 连续动画切页的横向偏移
+
+在 iPhone 17（iOS 27.2 模拟器）跟踪 0 → 1 → 2 的连续选页，页宽 390 pt。普通采样 32 轮均通过。让索引 2 的子页在 `viewDidAppear` 内同步布局容器，修复前 4/4 轮都在布局前读到 780 pt，布局后和索引 2 的选中回调内读到 390 pt。调用栈指向 `PageLayoutCoordinator.layoutSubviews()` → `alignPaging()`。容器为防重入先清除了候选页，但此时已提交索引仍为 1。布局现在仅在分页空闲时按选中索引对齐视口。[普通采样](Results/chain-offset-stack-1130/xcodebuild.log) · [布局回写的偏移和调用栈](Results/chain-offset-layout-red-1130/xcodebuild.log)
+
+另一次对照复现了旧用例在等待结束后读到 390 pt 的情形。父控制器出现转场尚未结束时，两个请求已同步提交至索引 2，原测试随后手动将偏移改回索引 1 并模拟动画结束。相同条件下仅调用公开选页 API，等待结束时读到 780 pt。历史失败日志只记录了断言，无法区分当时的触发时序。修订后的用例等待宿主真正可见，由 UIKit 结束两段动画，在 LTR 和 RTL 下分别核对 appearance 布局前后、选中回调及最终偏移。独立用例检查出现转场期间的同步提交。[手动写入和公开 API 对照](Results/chain-offset-appearance-red-1130/xcodebuild.log)
+
+修复后的两项聚焦用例各执行 10 次，20/20 次通过。Demo 的两项 UI 测试均通过，验证组合布局页的 Header 和阅读位置恢复，以及滑动期间子页滚动指示器的显隐。UI 测试使用模拟器并关闭代码签名。源码哈希对比中仅 Demo 工程的本地签名配置发生变化。[重复回归](Results/chain-offset-fixed-1130/summary.json) · [Demo UI 测试](Results/chain-offset-ui-1130/summary.json)
+
+同一模拟器上的六组扩展回归共 220 项，全部通过，覆盖分页重入、视口、嵌套容器、横向滚动、主容器及 TabPageViewController。初次扩展运行沿用了聚焦用例的十轮设置，中止后使用默认单轮配置重新构建并运行。该单轮的源码哈希一致，运行时诊断通过。本次修复未执行全套测试、真机或 iOS 15 运行时测试。[220 项库测试](Results/chain-offset-container-suite-1130/summary.json)
+
+## 2026-11-30 PageViewControllerDelegate 分页生命周期
+
+iPhone 17（iOS 27.2 模拟器）在同一份最终构建上复跑 40 项库测试，全部通过。新增用例检查开始、连续位置、完成、取消和重载，覆盖 RTL 往返拖动、非相邻直达、快照拒绝和清空，以及代理在开始回调内改选其他页面。Apple 官方 Xcode MCP 运行 2 项 Demo UI 测试，实际验证组合布局页的 Header 与阅读位置恢复，以及长短列表间双向滑动，均通过。本次未跑完整测试套件或真机测试。[40 项整组复跑](Results/page-delegate-final-1130/SuiteRetry.xcresult) · [Demo UI 结果](Results/page-delegate-final-1130/official-ui.log)
+
+首轮较早构建的 28 项测试中有 2 项失败，分别涉及连续位置的精确比较和快照重排中的 appearance 配对。最终构建按滚动视图实际到达的位置检查回调，区分手势和程序化切页。最终构建首次运行 40 项时有 1 项连续动画切页的横向偏移断言失败。该动画用例和先前的 appearance 用例各单独重复 5 次，10 次均通过；随后 40 项整组复跑也通过。动画偏移异常的原因尚未确定。[较早构建](Results/page-delegate-lifecycle-1130/summary.json) · [最终构建首次结果](Results/page-delegate-final-1130/summary.json) · [两项重复验证](Results/page-delegate-final-1130/Recheck.xcresult)
+
+## 2026-11-30 子页滚动指示器显隐开关
+
+`PageViewController.hidesChildScrollIndicatorsDuringPaging` 替换原显隐策略枚举，默认值为 `true`。iPhone 17（iOS 27.2 模拟器）8 项框架回归通过，覆盖分页中切换开关、缓存页、重新绑定、切页取消、恢复业务最近设置的显隐值，以及关闭开关时保留业务配置。[库测试摘要](Results/child-indicators-final-1130/summary.json)
+
+Apple 官方 Xcode MCP 在 iPhone 17 模拟器上运行 Demo UI 测试。长、短列表间往返滑动时，横向和纵向指示器均在切页期间隐藏，停稳后恢复，1 项通过。iPhone 14 真机因两个测试 target 未配置签名 Team，停在测试构建阶段。此次未运行完整测试套件。[UI 测试结果](Results/child-indicators-final-1130/mcp-ui.log)
+
+## 2026-11-30 PageViewController 选中页与标签栏避让
+
+通过 `xcrun mcpbridge` 连接 Apple 官方 `xcode-tools`，使用 `BuildProject` 对当前 `StickyPagerDemo` scheme 和 iPhone 14 目标构建成功。iPhone 17（iOS 27.2 模拟器）通过 8 项框架测试，覆盖关闭横向滑动时的标签选择和程序化切页、动画提交前后的控制器身份，以及部分折叠时切换标签栏避让对当前页、缓存页、业务 inset 和滚动指示器的影响。[官方构建日志](Results/page-child-options-regression-1130/official-mcp-build.log) · [最终库测试摘要](Results/page-child-options-final-1130/summary.json)
+
+首轮几何测试记录到一次 UITableView 离窗布局警告。LLDB 捕获到测试清理页面后触发的 UITableView 更新动画完成回调。该几何用例改为同步更新，最终 8 项测试的日志中未再出现该警告。[警告调用栈](Results/page-child-options-regression-1130/offwindow-stack.txt)
+
+iPhone Duo（iOS 27.2 模拟器）的 UI 测试宿主在用例开始前崩溃。同一项系统容器 UI 测试在 iPhone 17 模拟器复跑通过，覆盖 Header 展开、部分折叠、吸顶和列表末行。此次未运行完整测试套件或 iOS 15 运行时测试。[Duo 启动失败](Results/page-child-options-ui-1130/summary.json) · [iPhone 17 UI 测试](Results/page-child-options-ui-retry-1130/summary.json)
 
 ## 2026-11-29 系统侧栏开合时的标签标题重影
 

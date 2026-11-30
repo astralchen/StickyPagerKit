@@ -2,7 +2,17 @@ import UIKit
 
 public extension TabPageViewController {
     /// 按逻辑页索引描述方向；RTL 下仍以索引递增为前进。
-    enum NavigationDirection: Sendable { case neutral, forward, reverse }
+    enum NavigationDirection: Sendable {
+        case neutral, forward, reverse
+
+        internal init(from: CGFloat, to: CGFloat) {
+            if from == to {
+                self = .neutral
+            } else {
+                self = to > from ? .forward : .reverse
+            }
+        }
+    }
 }
 
 /// 横向分页生命周期。所有回调均在主线程执行，并提供默认实现。

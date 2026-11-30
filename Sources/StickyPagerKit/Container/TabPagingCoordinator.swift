@@ -39,13 +39,6 @@ internal final class TabPagingCoordinator: NSObject, UIScrollViewDelegate {
     private var animatedScroll = false
     private var lastPosition: CGFloat?
 
-    private func direction(from: CGFloat, to: CGFloat) -> TabPageViewController.NavigationDirection {
-        if from == to {
-            return .neutral
-        }
-        return to > from ? .forward : .reverse
-    }
-
     private func announce(_ target: Int, animated: Bool) {
         guard let host, let index, target != index, announcedTarget != target else {
             return
@@ -57,7 +50,7 @@ internal final class TabPagingCoordinator: NSObject, UIScrollViewDelegate {
         host.delegate?.pageViewController(
             host,
             willScrollToPageAt: target,
-            direction: direction(from: CGFloat(index), to: CGFloat(target)),
+            direction: .init(from: CGFloat(index), to: CGFloat(target)),
             animated: animated
         )
     }
@@ -462,7 +455,7 @@ internal final class TabPagingCoordinator: NSObject, UIScrollViewDelegate {
             host.delegate?.pageViewController(
                 host,
                 didScrollToPageAt: i,
-                direction: direction(from: CGFloat(previous), to: CGFloat(i)),
+                direction: .init(from: CGFloat(previous), to: CGFloat(i)),
                 animated: finalAnimation
             )
         }
@@ -505,7 +498,10 @@ internal final class TabPagingCoordinator: NSObject, UIScrollViewDelegate {
             for bar in host.bars {
                 bar.setTransitionProgress(from: index, to: target, progress: progress)
             }
-            let direction = direction(from: lastPosition ?? CGFloat(index), to: position)
+            let direction = TabPageViewController.NavigationDirection(
+                from: lastPosition ?? CGFloat(index),
+                to: position
+            )
             lastPosition = position
             host.delegate?.pageViewController(
                 host,

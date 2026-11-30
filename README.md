@@ -156,7 +156,7 @@ final class Channels: TabPageViewController, TabPageViewControllerDataSource {
 | --- | --- |
 | `PageViewController` | 容器入口，可直接使用或继承 |
 | `PageViewControllerDataSource` | 页面数量、唯一稳定标识、控制器和标签数据 |
-| `PageViewControllerDelegate` | 完成选中、连续分页进度、Header 状态与进度 |
+| `PageViewControllerDelegate` | 横向分页的开始、连续位置、完成、取消和重载，以及选中项、分页进度和 Header 状态 |
 | `PageLayout` | Header 总高度、保留高度、标签栏高度 |
 | `HeaderState` | `expanded`、`collapsing`、`collapsed` |
 | `TabBar` / `TabBarItem` | 可滚动标签栏与继承 UIBarItem 的动态标签对象 |
@@ -170,14 +170,22 @@ final class Channels: TabPageViewController, TabPageViewControllerDataSource {
 - `layout`：默认高度为 0、0、44；负数和非有限数归一化，保留高度不超过总高度。
 - `headerHeight`：从容器顶部算起的 Header 总高度，包含顶部安全区域。Header 背景铺到容器顶边及左右边界；内部文字和按钮可使用 Header 自身的 `safeAreaLayoutGuide` 避让系统栏。容器全屏延伸时，初始化 Header 即从屏幕顶部开始。
 - `minimumHeaderHeight`：Header 完全折叠后仍显示的高度。默认 `0`，标签栏停在容器顶部安全区域边缘（导航容器内即导航栏下方）；只有需要保留部分 Header 时才设置非零值。Demo 和快速接入示例使用 `0`。
-- `selectedIndex`：只读；无页面时为 nil。
+- `selectedIndex` 和 `selectedViewController` 分别返回已提交选中的逻辑索引和内容控制器。两者均为只读，无选中页时返回 `nil`。动画切页期间仍指向原页，切页完成后才更新。
 - `setSelectedIndex(_:animated:)`：越界请求忽略。相邻选择在 `animated: true` 时滚动切页；非相邻选择直接显示目标页，不加载或滚过中间页，仅标签栏执行同步动画。新请求取消未完成的旧转场；已经直达并提交的页面会正常发送一次选中回调。`animated: false` 同时关闭内容页和标签栏动画。
-- `isPagingEnabled`：控制横向滑动，标签点击和程序化切页仍然可用。
+- `isPagingEnabled` 默认开启。设为 `false` 可关闭横向滑动切页，仍可点击标签或调用 `setSelectedIndex(_:animated:)` 切页。
+- `automaticallyAdjustsChildInsets` 默认开启，由容器为子页避让本层标签栏。设为 `false` 时，业务自行处理标签栏遮挡。
 - `maximumCachedPageCount`：默认 3，最小有效值为 1；转场期间保护当前页、目标页及最多两个可见中间页，允许暂时超过限制。
 - `reloadData()`：同步读取完整快照，稳定标识相同则复用已有控制器。可以在 `viewDidLoad()` 中调用。容器同步确定选中页，待视图进入窗口后再布局列表单元格。
 - `setScrollView(_:forPageAt:)`：指定页面视图树内的滚动视图；nil 恢复自动发现。
 - `setScrollViewBinding(_:forPageAt:)`：设置 `.automatic`、`.unbound` 或 `.explicit(scrollView)`；未加载页也在首次绑定前应用。
 - `rediscoverScrollView(forPageAt:)`：按已有选择重新检查列表，不取消明确不绑定或显式指定。
+
+### PageViewControllerDelegate 分页事件
+
+- `willScrollToPageAt` 在目标页确定时调用，此时 `selectedIndex` 仍指向起始页。成功切换后，`didScrollToPageAt` 回报已提交的目标页。拖回原页或转场被替换时，`didCancelScrollToPageAt` 同时回报取消的目标索引和保留的选中索引。
+- `didScrollTo` 提供以页为单位的逻辑位置。例如 `CGPoint(x: 1.5, y: 0)` 表示位于索引 1 和 2 的中间。开始与完成事件的方向按起点和目标计算，连续位置事件的方向按前后两次位置计算，RTL 下同样遵循逻辑索引。`animated` 表示内容页使用程序化滚动动画，手势分页和非相邻直达均为 `false`。
+- `didReloadWith` 在每次应用有效快照后回报当前控制器和索引。空快照回报两个 `nil`，重复标识的快照被拒绝时保留原状态。
+- 原有 `didSelectPageAt`、`didScrollFrom:to:progress:` 和 `didChangeHeaderState` 继续可用。所有代理方法均有默认实现。
 
 ### 标签内容、选择与外观
 
@@ -212,7 +220,7 @@ favorites.title = "我的收藏" // 自动更新标题和布局
 
 `items` 可以直接设置，也可调用 `setItems(_:)`；重复对象导致整次更新被拒绝。重排按对象身份保留选择，选中对象被移除则清空。`selectedItem` 可以设为 nil；不属于 items 的对象会被拒绝并保留原选择。`selectedIndex` 是只读索引映射；索引选择方法仍作为便利入口保留。`setSelectedIndex(nil, animated:)` 明确清空选择；负数或越界索引忽略，保留选择、滚动、动画及分页进度。分页容器的 `setSelectedIndex(_:animated:)` 和稳定页面 ID 规则不变。
 
-`delegate` 是弱引用，必须由业务方持有。`tabBar(_:shouldSelect:)` 可以否决标签点击；`tabBar(_:didSelect:)` 只在标签点击成功提交后调用，重复点击当前项也通知一次。程序化选择不会发送标签栏代理事件。独立标签栏自行提交选择；嵌入 `PageViewController` 后由容器在切页完成时提交，取消、中断、重载或替换栏会废弃旧点击请求。切页动画尚未结束时，连续点击同一目标标签会沿用当前动画，不回到旧页重新开始，完成后只提交一次点击回调；点击其他标签仍可取消并接管转场。程序化 `setSelectedIndex(_:animated:)` 保持新请求接管语义，包括 `animated: false` 的立即切换。页面手势和程序化切页由 `PageViewControllerDelegate` 报告。视觉选中样式与逻辑提交分开：容器接受点击后立即显示目标标签的选中外观；分页拖动到达 50% 时预览目标项，退回阈值以下恢复起始项；取消或重载恢复已提交项。`selectedIndex`、无障碍选中标记及代理回调仍在页面提交后更新；视觉预览不额外发送回调。`isEnabled = false` 仅禁止点击和无障碍激活，不阻止滑动或程序化进入对应页面。
+`delegate` 是弱引用，必须由业务方持有。`tabBar(_:shouldSelect:)` 可以否决标签点击；`tabBar(_:didSelect:)` 只在标签点击成功提交后调用，重复点击当前项也通知一次。程序化选择不会发送标签栏代理事件。独立标签栏自行提交选择；嵌入 `PageViewController` 后由容器在切页完成时提交，取消、中断、重载或替换栏会废弃旧点击请求。切页动画尚未结束时，连续点击同一目标标签会沿用当前动画，不回到旧页重新开始，完成后只提交一次点击回调；点击其他标签仍可取消并接管转场。程序化 `setSelectedIndex(_:animated:)` 保持新请求接管语义，包括 `animated: false` 的立即切换。页面手势和程序化切页由 `PageViewControllerDelegate` 报告。视觉选中样式与逻辑提交分开：容器接受点击后立即显示目标标签的选中外观；分页拖动到达 50% 时预览目标项，退回阈值以下恢复起始项；取消或重载恢复已提交项。容器提交页面时更新 `selectedIndex` 和无障碍选中标记，并发送 `didSelectPageAt`。视觉预览本身不触发选中回调。`isEnabled = false` 仅禁止点击和无障碍激活，不阻止滑动或程序化进入对应页面。
 
 `TabBarAppearance` 继承 `UIBarAppearance`，复用背景材质、颜色、图片、阴影和三种 configureWith…Background 方法，支持 NSCopying 与 NSSecureCoding；`TabBarItemAppearance`、`TabBarItemStateAppearance` 保持主线程值类型。赋值给栏或 Item 时复制 Appearance，后续修改原对象不会影响宿主；通过宿主的 `standardAppearance` getter 修改当前实例或嵌套状态会立即刷新。选中 Item 的 `standardAppearance` 非 nil 时覆盖栏级外观，取消覆盖后回退到栏级设置。Item 的 `setTitleTextAttributes(_:for:)` 支持 font、foregroundColor、shadow，并优先于相应外观状态；未配置的状态使用 normal 属性。
 
@@ -697,9 +705,11 @@ pager.tabBar.layoutConfiguration.itemSpacing = 8 // 相邻 Item 间距；默认 
 
 所有内容页的根视图顶部始终与当前 `TabBar` 顶部对齐，底边固定在容器底边；标签栏显示在页面上方，并优先接收重叠区域内的触摸。令当前 Header 折叠量为 `c`、标签栏实际高度为 `T`，分页视口从 `S + minimumHeaderHeight` 开始，根视图在其中下移 `C - c`，因此根视图顶部为 `headerHeight - c`。这是真实 frame 布局，不使用 transform 或单独移动滚动内容模拟。
 
-框架为子控制器的 `additionalSafeAreaInsets.top` 叠加 `T`，让使用 Safe Area 的固定控件以及 UIKit 自动调整的滚动内容避让标签栏。主要滚动视图的框架顶部 inset 仍包含折叠量 `c`；若滚动视图与标签栏存在重叠且自动 inset 没有完全避让（例如 `.never`），绑定只补足剩余遮挡高度。位于固定 Label 下方、与标签栏无重叠的滚动视图不额外添加 `T`。更新页面尺寸和 inset 时保留归一化位移 `q`，正文在 Header 折叠期间保持在标签栏下方，完全折叠后再滚动正文。短内容补齐量同时扣除自动及手动避让，保证 UIKit 的实际可滚动范围足以折叠 Header，不修改业务 contentSize。
+默认情况下，框架为子控制器的 `additionalSafeAreaInsets.top` 叠加 `T`，让使用 Safe Area 的固定控件以及 UIKit 自动调整的滚动内容避让标签栏。主要滚动视图的框架顶部 inset 仍包含折叠量 `c`；若滚动视图与标签栏存在重叠且自动 inset 没有完全避让（例如 `.never`），绑定只补足剩余遮挡高度。位于固定 Label 下方、与标签栏无重叠的滚动视图不额外添加 `T`。更新页面尺寸和 inset 时保留归一化位移 `q`，正文在 Header 折叠期间保持在标签栏下方，完全折叠后再滚动正文。短内容补齐量同时扣除自动及手动避让，保证 UIKit 的实际可滚动范围足以折叠 Header，不修改业务 contentSize。
 
-业务修改 `additionalSafeAreaInsets.top` 时应设置业务需要的顶部值，不把 getter 中已包含的标签栏贡献再算入基准；框架随后叠加当前 `T`。只修改其他方向时，框架保留原业务 top，不重复叠加栏高。其他方向的业务 inset 保留，标签栏隐藏／高度变化时更新贡献，页面移除、缓存淘汰或容器释放时恢复最新业务基准。仅替换或解绑主要滚动视图不会移除页面仍需保留的标签栏安全区域。业务在 setter／KVO 同步回调中再次修改安全区域时，框架保留最新业务基准，待嵌套赋值完成后再叠加贡献；框架写入触发的业务回调也遵循此规则。回调中解除安全区域管理后，旧更新不再恢复标签栏贡献。
+关闭 `automaticallyAdjustsChildInsets` 后，容器在布局时移除本层标签栏对各已加载子页安全区域、绑定列表内容和指示器的顶部贡献。Header 折叠所需的 inset、业务 inset 和正文位置继续保留。重新开启后按当前栏高恢复避让。
+
+业务修改 `additionalSafeAreaInsets.top` 时应设置业务需要的顶部值，不把 getter 中已包含的标签栏贡献再算入基准；自动避让开启时框架再叠加当前 `T`。只修改其他方向时，框架保留原业务 top，不重复叠加栏高。其他方向的业务 inset 保留，标签栏隐藏／高度变化时更新贡献，页面移除、缓存淘汰或容器释放时恢复最新业务基准。仅替换或解绑主要滚动视图不会移除页面仍需保留的标签栏安全区域。业务在 setter／KVO 同步回调中再次修改安全区域时，框架保留最新业务基准，待嵌套赋值完成后再叠加贡献；框架写入触发的业务回调也遵循此规则。回调中解除安全区域管理后，旧更新不再恢复标签栏贡献。
 
 根视图为普通 `UIView` 且 `UILabel` 与 `UIScrollView` 同级时，Label 可约束到根视图的 `safeAreaLayoutGuide.topAnchor`，滚动视图可约束在 Label 下方；也支持滚动视图铺满根视图。框架不修改业务子视图约束，不需要业务重复添加 Header 高度或监听折叠进度来移动 Label。页面高度随 Header 折叠连续变化，内部布局应响应 bounds 变化；固定 frame 不随父视图变化的子视图仍由业务负责更新。
 
@@ -709,7 +719,7 @@ Header 内部由禁用用户滚动的 `UIScrollView` 承载，其 `contentOffset
 
 在导航容器内展示全屏 Header 时，宿主需允许根视图向顶部延伸。iOS 26+ 保留系统导航栏外观即可，避免透明 `UIBarAppearance` 定制干扰原生效果；旧系统可配置当前页面的透明导航外观，并按需求处理 Header 前景内容在导航栏下方的裁剪。Demo 已实现这两条路径，框架不修改业务导航栏外观。
 
-`viewControllerAt` 返回的内容页根视图铺满容器宽度并延伸至容器底边，不扣除左右及底部 Safe Area；容器全屏显示时即与屏幕左右边界和底边对齐，嵌入较窄的父容器时以实际容器宽度为准。Header 展开、折叠及切页时保持这些边界。横向分页步长随容器宽度更新。页面背景可铺满根视图，普通页面的文字和按钮应使用 `safeAreaLayoutGuide` 避让安全区域，滚动内容按 UIKit 的 `adjustedContentInset` 及业务指定的 inset 调整策略避让。框架保留业务配置；使用 `.never` 的主要滚动视图由框架补足标签栏遮挡，但仍需业务自行处理系统安全区域。直接把固定控件约束到根视图 `topAnchor` 会进入标签栏覆盖区域；需要避让的控件应使用 `safeAreaLayoutGuide.topAnchor`。原先按标签栏底部作为根视图起点手写 frame 的页面，应改为依据新的根视图范围与 Safe Area 布局。
+`viewControllerAt` 返回的内容页根视图铺满容器宽度并延伸至容器底边，不扣除左右及底部 Safe Area；容器全屏显示时即与屏幕左右边界和底边对齐，嵌入较窄的父容器时以实际容器宽度为准。Header 展开、折叠及切页时保持这些边界。横向分页步长随容器宽度更新。页面背景可铺满根视图，普通页面的文字和按钮应使用 `safeAreaLayoutGuide` 避让安全区域，滚动内容按 UIKit 的 `adjustedContentInset` 及业务指定的 inset 调整策略避让。框架保留业务配置；默认开启标签栏避让时，框架为使用 `.never` 的主要滚动视图补足标签栏遮挡，但仍需业务自行处理系统安全区域。直接把固定控件约束到根视图 `topAnchor` 会进入标签栏覆盖区域；需要避让的控件应使用 `safeAreaLayoutGuide.topAnchor`。原先按标签栏底部作为根视图起点手写 frame 的页面，应改为依据新的根视图范围与 Safe Area 布局。
 
 分页视口存在侧向安全区时，页面随原生 `UIScrollView` 滚动。分页容器在业务根视图外增加一层普通 `UIView`，按横向偏移补足子页的侧向安全区。对启用了 `insetsLayoutMarginsFromSafeArea` 的根视图，横移期间由这一层传递布局边距，页面停稳或移除时恢复根视图原有的边距继承设置。业务控制器仍是原分页控制器的直接子控制器。手势拖动、减速和点击标签切页时，业务均可使用 `UIView.convert` 取得页面及其子视图的实际位置。
 
@@ -734,17 +744,14 @@ Header 内部由禁用用户滚动的 `UIScrollView` 承载，其 `contentOffset
 
 `verticalScrollIndicatorInsets` 按方向记录业务基准。修改 bottom／left／right 不会重复计入其他方向的框架贡献，同方向读改写的限制与 `contentInset` 相同。解绑恢复最新业务边距。绑定保留业务的自动调整开关和横向指示器 inset。隐藏的纵向指示器在恢复显示时重新计算边距。
 
-`PageViewController.scrollIndicatorVisibilityPolicy` 默认 `.hideDuringPaging`，在分页期间临时隐藏业务列表的两个方向指示器，结束后恢复业务配置。显式设置 `.preserve` 时，绑定、布局、分页和解绑均不改写业务列表的 `showsVerticalScrollIndicator`、`showsHorizontalScrollIndicator`。短列表、空列表与长列表遵循相同规则，框架不再根据正文滚动范围自动隐藏指示器；实际绘制由 UIKit 决定。
-
-默认在分页期间临时隐藏；业务可以显式切换策略：
+`PageViewController.hidesChildScrollIndicatorsDuringPaging` 默认是 `true`。横向分页拖动、减速和切页转场期间，容器会临时隐藏子页主要滚动视图的横向和纵向指示器。此行为也适用于缓存页，以及分页途中加载或重新绑定的列表。长列表、短列表和空列表遵循相同规则。
 
 ```swift
-pager.scrollIndicatorVisibilityPolicy = .hideDuringPaging
-// 随时恢复由业务管理显隐。
-pager.scrollIndicatorVisibilityPolicy = .preserve
+// 由业务自行管理列表指示器的显隐。
+pager.hidesChildScrollIndicatorsDuringPaging = false
 ```
 
-`.hideDuringPaging` 在横向分页拖动、减速及切页转场期间临时隐藏两个方向的指示器，覆盖缓存页及途中加载、重新绑定的主要滚动视图。完成、取消、解绑或切回 `.preserve` 时恢复最新业务设置；没有分页时不接管显隐。隐藏期间读取显隐属性得到实际值 `false`，业务赋值会更新待恢复配置，包括再次赋值 `false` 及显隐回调中的嵌套赋值，并在本次分页内继续保持隐藏。该策略不改变列表滚动位置、回弹、刷新和指示器 inset 契约，也不影响框架自身的分页滚动视图或标签栏选中指示器。
+分页结束、取消、列表解绑或在分页中将此属性设为 `false` 时，容器恢复业务最近设置的 `showsVerticalScrollIndicator` 和 `showsHorizontalScrollIndicator`。临时隐藏期间读取这两个属性均得到 `false`，业务在此期间的赋值（包括再次赋值 `false` 和显隐回调中的嵌套赋值）都会用于恢复。关闭自动隐藏后，列表指示器的显隐由业务和 UIKit 管理。指示器边距的处理独立于此开关。
 
 显式选择 `.page` 策略时，列表原生拖动保留 UIKit 的减速和回弹。Header / 标签栏纵向拖动由框架 pan 识别器驱动同一坐标，Header 完全折叠后可继续滚动正文；拖动与 display link 惯性均限制在合法滚动范围内，到达边界即停止，不模拟列表越界或弹簧回弹；同一次拖动到达边界后立即反向移动即可响应，不需要先抵消越界距离。Header 内按钮、输入控件和独立手势区域优先处理自身操作。
 

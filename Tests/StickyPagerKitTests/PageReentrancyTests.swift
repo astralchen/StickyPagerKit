@@ -42,6 +42,96 @@ final class PageReentrancyTests: XCTestCase {
         pager.delegate = recorder
     }
 
+    func testDelegateBalancesTransitionsAndReportsAcceptedSnapshots() {
+        mount()
+        let events = PagingDelegate()
+        pager.delegate = events
+        pager.reloadData()
+        pager.tabBar.requestSelection(of: pager.tabBar.items[1])
+        source.ids = [7, 7]
+        pager.reloadData()
+        XCTAssertEqual(events.events, [.reload(0), .will(1, .forward, true)])
+        source.ids = [0, 1, 2, 3]
+        pager.setSelectedIndex(3, animated: true)
+        pager.setSelectedIndex(3, animated: false)
+        pager.setSelectedIndex(2, animated: false)
+        XCTAssertEqual(events.events.suffix(5), [
+            .cancel(1, 0),
+            .will(3, .forward, false),
+            .did(3, .forward, false),
+            .will(2, .reverse, false),
+            .did(2, .reverse, false)
+        ])
+        let previousPage = pager.selectedViewController
+        pager.setSelectedIndex(1, animated: true)
+        source.ids = [2, 1]
+        pager.reloadData()
+        XCTAssertTrue(pager.selectedViewController === previousPage)
+        source.ids = []
+        pager.reloadData()
+        XCTAssertEqual(events.events.suffix(4), [.will(1, .reverse, true), .cancel(1, 2), .reload(0), .reload(nil)])
+    }
+
+    func testDelegateProgressReportsLogicalMovementAndDragCancellation() {
+        for rtl in [false, true] {
+            mount(rtl: rtl)
+            let events = PagingDelegate()
+            pager.delegate = events
+            let scroll = pager.pagingView
+            let origin = scroll.contentOffset.x
+            let step = scroll.bounds.width * (rtl ? -1 : 1)
+            pager.scrollViewWillBeginDragging(scroll)
+            let samples: [(CGFloat, PageViewController.NavigationDirection)] = [
+                (0.5, .forward),
+                (0.25, .reverse),
+                (0, .reverse)
+            ]
+            for (fraction, direction) in samples {
+                events.positions.removeAll()
+                scroll.contentOffset.x = origin + fraction * step
+                // UIKit 将偏移按物理像素取整，代理应回报滚动视图实际到达的位置。
+                let position = pager.selection.logicalPosition()
+                XCTAssertEqual(position, fraction, accuracy: 1 / abs(step))
+                XCTAssertTrue(
+                    events.positions.contains(.init(position: position, direction: direction, animated: false)),
+                    "位置 \(position)，回调 \(events.positions)"
+                )
+            }
+            pager.scrollViewDidEndDragging(scroll, willDecelerate: false)
+            XCTAssertEqual(events.events, [.will(1, .forward, false), .cancel(1, 0)])
+            XCTAssertEqual(pager.selectedIndex, 0)
+
+            events.events.removeAll()
+            events.positions.removeAll()
+            pager.setSelectedIndex(1, animated: true)
+            scroll.contentOffset.x = origin + 0.5 * step
+            scroll.contentOffset.x = origin + step
+            pager.scrollViewDidEndScrollingAnimation(scroll)
+            XCTAssertTrue(events.positions.contains(.init(position: 0.5, direction: .forward, animated: true)))
+            XCTAssertEqual(events.events, [.will(1, .forward, true), .did(1, .forward, true)])
+        }
+    }
+
+    func testDelegateCanReplaceSelectionFromWillScroll() {
+        mount()
+        let events = PagingDelegate()
+        pager.delegate = events
+        events.onWill = { pager, index in
+            if index == 1 {
+                pager.setSelectedIndex(2, animated: false)
+            }
+        }
+        pager.setSelectedIndex(1, animated: true)
+        pager.scrollViewDidEndScrollingAnimation(pager.pagingView)
+        XCTAssertEqual(events.events, [
+            .will(1, .forward, true),
+            .cancel(1, 0),
+            .will(2, .forward, false),
+            .did(2, .forward, false)
+        ])
+        assertSelection(2)
+    }
+
     func testFirstMountedLayoutDiscoversListCreatedDuringLayout() throws {
         let source = ReentrantSource()
         let pager = PageViewController()
@@ -113,7 +203,7 @@ final class PageReentrancyTests: XCTestCase {
 
     func testCandidateSurvivesCacheLimitChangeDuringSelectionLayout() {
         let target = cacheCollapsedPageBeforeExpandingHeader()
-        pager.scrollIndicatorVisibilityPolicy = .hideDuringPaging
+        pager.hidesChildScrollIndicatorsDuringPaging = true
         var reducedLimit = false
         target.onLayout = { [unowned self] in
             guard pager.selection.isPaging, !reducedLimit else {
@@ -477,21 +567,63 @@ final class PageReentrancyTests: XCTestCase {
     }
 
     func testAnimationCompletionCallbackCanStartAnotherAnimatedSelection() {
+        for rtl in [false, true] {
+            mount(rtl: rtl)
+            let pager = pager!
+            let appeared = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                MainActor.assumeIsolated { pager.selection.isVisible }
+            }, object: nil)
+            XCTAssertEqual(XCTWaiter.wait(for: [appeared], timeout: 5), .completed)
+            let pageWidth = pager.pagingView.bounds.width
+            let targetX = CGFloat(rtl ? source.ids.count - 1 - 2 : 2) * pageWidth
+            let committed = expectation(description: "第二段原生动画完成并提交")
+            source.onCreate = { id, page in
+                guard id == 2 else {
+                    return
+                }
+                page.onEvent = { [weak pager] event in
+                    guard event == "didAppear", let pager else {
+                        return
+                    }
+                    // appearance 可同步触发容器布局，此时旧索引仍为 1，视口已经抵达目标。
+                    XCTAssertEqual(pager.selectedIndex, 1)
+                    XCTAssertEqual(pager.pagingView.contentOffset.x, targetX, accuracy: 0.01)
+                    pager.view.setNeedsLayout()
+                    pager.view.layoutIfNeeded()
+                    XCTAssertEqual(pager.pagingView.contentOffset.x, targetX, accuracy: 0.01)
+                }
+            }
+            recorder.onSelect = { index in
+                if index == 1 {
+                    pager.setSelectedIndex(2, animated: true)
+                } else if index == 2 {
+                    XCTAssertEqual(pager.pagingView.contentOffset.x, targetX, accuracy: 0.01)
+                    committed.fulfill()
+                }
+            }
+            pager.setSelectedIndex(1, animated: true)
+            XCTAssertEqual(pager.selection.transitionTarget, 1)
+            wait(for: [committed], timeout: 10)
+            assertSelection(2)
+            XCTAssertEqual(recorder.selected, [1, 2])
+        }
+    }
+
+    func testChainedAnimatedRequestsBeforeAppearanceCommitImmediately() {
         mount()
         let pager = pager!
-        let committed = expectation(description: "第二次动画切页完成并提交")
+        pager.beginAppearanceTransition(false, animated: false)
+        pager.endAppearanceTransition()
+        pager.beginAppearanceTransition(true, animated: true)
+        defer { pager.endAppearanceTransition() }
         recorder.onSelect = { index in
             if index == 1 {
                 pager.setSelectedIndex(2, animated: true)
-            } else if index == 2 {
-                committed.fulfill()
             }
         }
         pager.setSelectedIndex(1, animated: true)
-        pager.pagingView.setContentOffset(CGPoint(x: pager.pagingView.bounds.width, y: 0), animated: false)
-        pager.scrollViewDidEndScrollingAnimation(pager.pagingView)
-        wait(for: [committed], timeout: 10)
         assertSelection(2)
+        XCTAssertNil(pager.selection.transitionTarget)
         XCTAssertEqual(recorder.selected, [1, 2])
     }
 
@@ -705,6 +837,78 @@ private final class ReentrantScrollView: UIScrollView {
     override func setContentOffset(_ contentOffset: CGPoint, animated: Bool) {
         super.setContentOffset(contentOffset, animated: animated)
         onOffset?()
+    }
+}
+
+@MainActor
+private final class PagingDelegate: PageViewControllerDelegate {
+    typealias Direction = PageViewController.NavigationDirection
+    enum Event: Equatable {
+        case will(Int, Direction, Bool)
+        case did(Int, Direction, Bool)
+        case cancel(Int, Int)
+        case reload(Int?)
+    }
+
+    struct Sample: Equatable {
+        let position: CGFloat
+        let direction: Direction
+        let animated: Bool
+    }
+
+    var events: [Event] = []
+    var positions: [Sample] = []
+    var onWill: ((PageViewController, Int) -> Void)?
+
+    func pageViewController(
+        _ pager: PageViewController,
+        willScrollToPageAt index: Int,
+        direction: Direction,
+        animated: Bool
+    ) {
+        XCTAssertNotEqual(pager.selectedIndex, index)
+        events.append(.will(index, direction, animated))
+        onWill?(pager, index)
+    }
+
+    func pageViewController(
+        _ pager: PageViewController,
+        didScrollTo position: CGPoint,
+        direction: Direction,
+        animated: Bool
+    ) {
+        XCTAssertEqual(position.y, 0)
+        positions.append(Sample(position: position.x, direction: direction, animated: animated))
+    }
+
+    func pageViewController(
+        _ pager: PageViewController,
+        didScrollToPageAt index: Int,
+        direction: Direction,
+        animated: Bool
+    ) {
+        XCTAssertEqual(pager.selectedIndex, index)
+        XCTAssertEqual(pager.tabBar.selectedIndex, index)
+        events.append(.did(index, direction, animated))
+    }
+
+    func pageViewController(
+        _ pager: PageViewController,
+        didCancelScrollToPageAt index: Int,
+        returnToPageAt previousIndex: Int
+    ) {
+        XCTAssertEqual(pager.selectedIndex, previousIndex)
+        events.append(.cancel(index, previousIndex))
+    }
+
+    func pageViewController(
+        _ pager: PageViewController,
+        didReloadWith page: UIViewController?,
+        currentPageIndex: Int?
+    ) {
+        XCTAssertTrue(pager.selectedViewController === page)
+        XCTAssertEqual(pager.selectedIndex, currentPageIndex)
+        events.append(.reload(currentPageIndex))
     }
 }
 

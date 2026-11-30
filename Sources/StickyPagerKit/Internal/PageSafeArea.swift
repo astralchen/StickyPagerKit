@@ -34,6 +34,10 @@ internal final class PageSafeArea {
         MainActor.assumeIsolated { detach() }
     }
 
+    var topContribution: CGFloat {
+        contribution.top
+    }
+
     func setTopContribution(_ height: CGFloat) {
         contribution.top = max(0, height)
         apply()

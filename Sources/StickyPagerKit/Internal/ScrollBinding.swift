@@ -103,7 +103,7 @@ internal final class ScrollBinding {
     private var topOcclusion: CGFloat = 0
 
     private var overlappingTop: CGFloat {
-        guard let pageRoot else {
+        guard topOcclusion > 0, let pageRoot else {
             return 0
         }
         let frame = scrollView.convert(scrollView.bounds, to: pageRoot)

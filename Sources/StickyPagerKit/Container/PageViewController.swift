@@ -6,15 +6,27 @@ open class PageViewController: UIViewController, UIScrollViewDelegate, UIGesture
     public weak var dataSource: (any PageViewControllerDataSource)?
     public weak var delegate: (any PageViewControllerDelegate)?
     public private(set) var selectedIndex: Int?
+
+    /// 当前已选中的内容控制器。切页提交后更新，无选中页时为 nil。
+    public var selectedViewController: UIViewController? {
+        currentRecord?.controller
+    }
+
+    /// 是否允许横向滑动切页，默认开启。标签点击和程序化切页始终可用。
     public var isPagingEnabled = true {
         didSet { pagingView.isScrollEnabled = isPagingEnabled }
     }
 
-    /// 默认在分页期间临时隐藏业务列表的指示器；可显式选择 preserve 保留业务配置。
-    /// 分页中切换策略立即生效，不改变当前分页或 Header 状态。
-    public var scrollIndicatorVisibilityPolicy: ScrollIndicatorVisibilityPolicy = .hideDuringPaging {
+    /// 是否自动为子页安全区域及绑定列表避让本层标签栏，默认开启。Header 折叠仍由容器协调。
+    public var automaticallyAdjustsChildInsets = true {
+        didSet { viewIfLoaded?.setNeedsLayout() }
+    }
+
+    /// 是否在横向分页期间自动隐藏子页主要滚动视图的横向和纵向指示器，默认开启。
+    /// 分页结束、取消或将此属性设为 false 时，恢复业务最近设置的显隐值。
+    public var hidesChildScrollIndicatorsDuringPaging = true {
         didSet {
-            if oldValue != scrollIndicatorVisibilityPolicy {
+            if oldValue != hidesChildScrollIndicatorsDuringPaging {
                 selection.updateScrollIndicatorVisibility()
             }
         }

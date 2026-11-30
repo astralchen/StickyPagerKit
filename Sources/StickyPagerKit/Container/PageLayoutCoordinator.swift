@@ -151,11 +151,13 @@ internal final class PageLayoutCoordinator {
             width: pageFrame.width * CGFloat(host.identifiers.count),
             height: pageFrame.height
         )
-        // 先对齐分页视口，再布局子页，避免 RTL 尺寸变化时按旧偏移计算子页安全区域。
-        if !host.pagingView.isDragging && !host.pagingView.isDecelerating && host.selection.transitionTarget == nil {
+        // 转场结束 appearance 时会先清除候选页，直到选中提交前仍须保留已经抵达的视口位置。
+        // 空闲时先对齐，再按新偏移布局子页及其安全区域。
+        if !host.pagingView.isDragging && !host.pagingView.isDecelerating && !host.selection.isPaging {
             host.selection.alignPaging()
         }
         host.pagingView.updatePagesViewport()
+        let tabBarInset = host.automaticallyAdjustsChildInsets ? l.tabBarHeight : 0
         for (id, record) in host.records {
             guard let index = host.store.snapshot.index(of: id) else {
                 continue
@@ -164,7 +166,8 @@ internal final class PageLayoutCoordinator {
             // 尺寸、安全区折叠范围及页面物理顺序变化仍在本次布局处理。
             let root = record.controller.view!
             let frame = (root.superview as? PageSlotView)?.frame ?? root.frame
-            guard sizeChanged || scrollRangeChanged || rangeChanged || index == host.selectedIndex ||
+            guard sizeChanged || scrollRangeChanged || rangeChanged || record.safeArea.topContribution != tabBarInset ||
+                index == host.selectedIndex ||
                 frame.intersects(host.pagingView.bounds) || frame.minX != physicalIndex(index) * pageFrame.width else {
                 // 业务请求的内部布局仍在当前防重入范围内结算，保留页面已有的 frame 和 inset。
                 record.controller.view.layoutIfNeededInWindow()
@@ -278,6 +281,7 @@ internal final class PageLayoutCoordinator {
             return
         }
         let inset = max(0, layout.collapseRange - host.vertical.collapseOffset)
+        let tabBarInset = host.automaticallyAdjustsChildInsets ? layout.tabBarHeight : 0
         if let child = record.controller as? PageViewController {
             child.pageLayout.sharedHeader = record.isPreparingBinding || record.nestedPager == nil ? nil :
                 SharedHeader(
@@ -292,7 +296,7 @@ internal final class PageLayoutCoordinator {
                 viewport: host.pagingView.bounds.size,
                 top: inset
             )
-            record.safeArea.setTopContribution(layout.tabBarHeight)
+            record.safeArea.setTopContribution(tabBarInset)
             host.pagingView.place(record.controller.view, at: frame, viewport: host.view, safeArea: record.safeArea)
             record.controller.view.layoutIfNeededInWindow()
         }
@@ -301,7 +305,7 @@ internal final class PageLayoutCoordinator {
                 range: sharedHeader?.range ?? layout.collapseRange,
                 collapse: sharedHeader?.offset ?? host.vertical.collapseOffset,
                 root: record.controller.view,
-                topOcclusion: layout.tabBarHeight,
+                topOcclusion: tabBarInset,
                 updates: updates
             )
         } else {

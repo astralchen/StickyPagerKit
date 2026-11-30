@@ -1350,7 +1350,7 @@ final class StickyPagerKitTests: XCTestCase {
         let pager = mount(height: 216, inNavigation: true)
         let scroll = pager.currentScrollView!
         let binding = pager.records[0]!.binding!
-        XCTAssertEqual(pager.scrollIndicatorVisibilityPolicy, .hideDuringPaging)
+        XCTAssertTrue(pager.hidesChildScrollIndicatorsDuringPaging)
         for visible in [true, false] {
             scroll.showsVerticalScrollIndicator = visible
             scroll.showsHorizontalScrollIndicator = !visible
@@ -1438,7 +1438,7 @@ final class StickyPagerKitTests: XCTestCase {
         for vertical in [false, true] {
             for horizontal in [false, true] {
                 let pager = mount(height: 0)
-                pager.scrollIndicatorVisibilityPolicy = .preserve
+                pager.hidesChildScrollIndicatorsDuringPaging = false
                 let root = pager.records[0]!.controller.view!
                 let scroll = IndicatorWriteTrackingScrollView(frame: root.bounds)
                 scroll.showsVerticalScrollIndicator = vertical
@@ -1468,23 +1468,23 @@ final class StickyPagerKitTests: XCTestCase {
 
     func testChangingIndicatorPolicyDuringPagingRestoresAndRecapturesLatestIntent() {
         let pager = mount(height: 0)
-        pager.scrollIndicatorVisibilityPolicy = .preserve
+        pager.hidesChildScrollIndicatorsDuringPaging = false
         let scroll = pager.currentScrollView!
         scroll.showsHorizontalScrollIndicator = false
         pager.scrollViewWillBeginDragging(pager.pagingView)
         XCTAssertTrue(scroll.showsVerticalScrollIndicator)
-        pager.scrollIndicatorVisibilityPolicy = .hideDuringPaging
+        pager.hidesChildScrollIndicatorsDuringPaging = true
         XCTAssertFalse(scroll.showsVerticalScrollIndicator)
         XCTAssertFalse(scroll.showsHorizontalScrollIndicator)
         scroll.showsVerticalScrollIndicator = false
         scroll.showsHorizontalScrollIndicator = true
         XCTAssertFalse(scroll.showsHorizontalScrollIndicator)
-        pager.scrollIndicatorVisibilityPolicy = .preserve
+        pager.hidesChildScrollIndicatorsDuringPaging = false
         XCTAssertFalse(scroll.showsVerticalScrollIndicator)
         XCTAssertTrue(scroll.showsHorizontalScrollIndicator)
         // 重复赋值不应再次拍摄已经隐藏的 false，覆盖业务 true。
-        pager.scrollIndicatorVisibilityPolicy = .hideDuringPaging
-        pager.scrollIndicatorVisibilityPolicy = .hideDuringPaging
+        pager.hidesChildScrollIndicatorsDuringPaging = true
+        pager.hidesChildScrollIndicatorsDuringPaging = true
         pager.scrollViewDidEndDragging(pager.pagingView, willDecelerate: false)
         XCTAssertFalse(scroll.showsVerticalScrollIndicator)
         XCTAssertTrue(scroll.showsHorizontalScrollIndicator)
@@ -1506,18 +1506,18 @@ final class StickyPagerKitTests: XCTestCase {
             pager.setScrollView(scroll, forPageAt: index)
             scrolls.append(scroll)
         }
-        pager.scrollIndicatorVisibilityPolicy = .hideDuringPaging
+        pager.hidesChildScrollIndicatorsDuringPaging = true
         for scroll in scrolls {
             scroll.onVisibilityChange = { [weak pager, weak scroll] in
                 guard scroll?.showsVerticalScrollIndicator == false else {
                     return
                 }
                 scroll?.onVisibilityChange = nil
-                pager?.scrollIndicatorVisibilityPolicy = .preserve
+                pager?.hidesChildScrollIndicatorsDuringPaging = false
             }
         }
         pager.scrollViewWillBeginDragging(pager.pagingView)
-        XCTAssertEqual(pager.scrollIndicatorVisibilityPolicy, .preserve)
+        XCTAssertFalse(pager.hidesChildScrollIndicatorsDuringPaging)
         for scroll in scrolls {
             scroll.onVisibilityChange = nil
             XCTAssertTrue(scroll.showsVerticalScrollIndicator)
@@ -1658,7 +1658,7 @@ final class StickyPagerKitTests: XCTestCase {
 
     func testDefaultPolicyHidesIndicatorsForOutgoingAndNewPagesUntilSettled() {
         let pager = mount()
-        XCTAssertEqual(pager.scrollIndicatorVisibilityPolicy, .hideDuringPaging)
+        XCTAssertTrue(pager.hidesChildScrollIndicatorsDuringPaging)
         let outgoing = pager.currentScrollView!
         pager.scrollViewWillBeginDragging(pager.pagingView)
         XCTAssertFalse(outgoing.showsVerticalScrollIndicator)
@@ -1679,7 +1679,7 @@ final class StickyPagerKitTests: XCTestCase {
 
     func testPagingCancellationAndAnimatedSelectionRestoreIndicatorPreferences() {
         let pager = mount()
-        pager.scrollIndicatorVisibilityPolicy = .hideDuringPaging
+        pager.hidesChildScrollIndicatorsDuringPaging = true
         let outgoing = pager.currentScrollView!
         outgoing.showsHorizontalScrollIndicator = false
         pager.scrollViewWillBeginDragging(pager.pagingView)
@@ -1704,7 +1704,7 @@ final class StickyPagerKitTests: XCTestCase {
 
     func testReplacingBindingDuringPagingKeepsIndicatorsHiddenAndRestoresOnReload() {
         let pager = mount()
-        pager.scrollIndicatorVisibilityPolicy = .hideDuringPaging
+        pager.hidesChildScrollIndicatorsDuringPaging = true
         let old = pager.currentScrollView!
         pager.scrollViewWillBeginDragging(pager.pagingView)
         let replacement = UIScrollView(frame: old.frame)

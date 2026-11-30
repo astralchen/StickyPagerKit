@@ -4,6 +4,84 @@ import UIKit
 
 @MainActor
 final class PageViewportTests: XCTestCase {
+    func testSelectedControllerFollowsCommittedPageWithSwipePagingDisabled() {
+        let pager = PageViewController()
+        let source = ViewportTableSource()
+        XCTAssertTrue(pager.isPagingEnabled)
+        pager.isPagingEnabled = false
+        XCTAssertNil(pager.selectedViewController)
+        XCTAssertFalse(pager.isViewLoaded)
+
+        let window = TestWindow(frame: CGRect(x: 0, y: 0, width: 440, height: 956))
+        window.rootViewController = pager
+        window.showForTesting()
+        defer { window.closeForTesting() }
+        pager.dataSource = source
+        pager.reloadData()
+        XCTAssertFalse(pager.pagingView.isScrollEnabled)
+        XCTAssertTrue(pager.selectedViewController === source.pages[0])
+
+        pager.tabBar.requestSelection(of: pager.tabBar.items[1])
+        XCTAssertTrue(pager.selectedViewController === source.pages[0])
+        let committed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            MainActor.assumeIsolated { pager.selectedViewController === source.pages[1] }
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [committed], timeout: 3), .completed)
+        pager.setSelectedIndex(0, animated: false)
+        XCTAssertTrue(pager.selectedViewController === source.pages[0])
+        pager.dataSource = nil
+        pager.reloadData()
+        XCTAssertNil(pager.selectedViewController)
+    }
+
+    func testChildInsetTogglePreservesBusinessInsetsAndHeaderCollapse() throws {
+        // 同步检查几何，避免列表的更新动画在测试移除页面后才回调。
+        let animationsEnabled = UIView.areAnimationsEnabled
+        UIView.setAnimationsEnabled(false)
+        defer { UIView.setAnimationsEnabled(animationsEnabled) }
+        let pager = PageViewController()
+        let source = ViewportTableSource()
+        XCTAssertTrue(pager.automaticallyAdjustsChildInsets)
+        pager.automaticallyAdjustsChildInsets = false
+        XCTAssertFalse(pager.isViewLoaded)
+        for page in source.pages {
+            page.additionalSafeAreaInsets.top = 7
+        }
+        let table = try XCTUnwrap(source.pages[0].tableView)
+        table.contentInsetAdjustmentBehavior = .never
+        table.contentInset.top = 11
+        table.automaticallyAdjustsScrollIndicatorInsets = false
+        table.verticalScrollIndicatorInsets.top = 5
+        pager.headerView = UIView()
+        pager.layout = PageLayout(headerHeight: 180, tabBarHeight: 48)
+        pager.dataSource = source
+        let window = TestWindow(frame: CGRect(x: 0, y: 0, width: 440, height: 956))
+        window.rootViewController = pager
+        window.showForTesting()
+        defer { window.closeForTesting() }
+        pager.reloadData()
+        pager.setSelectedIndex(1, animated: false)
+        pager.setSelectedIndex(0, animated: false)
+        table.contentOffset.y = 60 - table.adjustedContentInset.top
+
+        for enabled in [false, true, false] {
+            pager.automaticallyAdjustsChildInsets = enabled
+            pager.view.layoutIfNeeded()
+            let barInset: CGFloat = enabled ? 48 : 0
+            for page in source.pages {
+                XCTAssertEqual(page.additionalSafeAreaInsets.top, 7 + barInset, accuracy: 0.01)
+            }
+            XCTAssertEqual(pager.tabBar.frame.minY, 120, accuracy: 0.01)
+            XCTAssertEqual(table.contentInset.top, 11 + 60 + barInset, accuracy: 0.01)
+            XCTAssertEqual(table.verticalScrollIndicatorInsets.top, 5 + barInset, accuracy: 0.01)
+            XCTAssertEqual(table.contentOffset.y + table.adjustedContentInset.top, 60, accuracy: 0.01)
+        }
+        pager.dataSource = nil
+        pager.reloadData()
+        XCTAssertEqual(table.contentInset.top, 11, accuracy: 0.01)
+        XCTAssertEqual(table.verticalScrollIndicatorInsets.top, 5, accuracy: 0.01)
+    }
+
     func testInsetGroupedRowWidthsRemainStableAcrossHorizontalPaging() throws {
         for rtl in [false, true] {
             let window = TestWindow(frame: CGRect(x: 0, y: 0, width: 951, height: 669))

@@ -18,11 +18,23 @@ internal final class PageSelectionCoordinator {
         let incoming: PageRecord
         var outgoingBegan = false
         var incomingBegan = false
-        var isSelectionAnimation = false
-        init(generation: UInt, outgoing: PageRecord?, incoming: PageRecord) {
+        let isSelectionAnimation: Bool
+        let direction: PageViewController.NavigationDirection
+        var lastPosition: CGFloat
+        init(
+            generation: UInt,
+            outgoing: PageRecord?,
+            incoming: PageRecord,
+            from: Int,
+            to: Int,
+            selectionAnimation: Bool
+        ) {
             self.generation = generation
             self.outgoing = outgoing
             self.incoming = incoming
+            isSelectionAnimation = selectionAnimation
+            lastPosition = CGFloat(from)
+            direction = .init(from: CGFloat(from), to: CGFloat(to))
         }
     }
 
@@ -128,27 +140,32 @@ internal final class PageSelectionCoordinator {
     }
 
     // 横向手势开始即保护纵向历史，覆盖候选页尚未建立及取消回原页的阶段。
-    private(set) var isPaging = false {
+    private enum PagingSource { case selection, gesture }
+    private var pagingSource: PagingSource? {
         didSet {
-            guard oldValue != isPaging else {
+            guard (oldValue == nil) != (pagingSource == nil) else {
                 return
             }
             updateScrollIndicatorVisibility()
         }
     }
 
+    var isPaging: Bool {
+        pagingSource != nil
+    }
+
     var hidesScrollIndicators: Bool {
         guard let host else {
             return false
         }
-        if isPaging && host.scrollIndicatorVisibilityPolicy == .hideDuringPaging {
+        if isPaging && host.hidesChildScrollIndicatorsDuringPaging {
             return true
         }
         guard host.pageLayout.sharedHeader != nil,
               let outer = host.parent as? PageViewController else {
             return false
         }
-        return outer.selection.isPaging && outer.scrollIndicatorVisibilityPolicy == .hideDuringPaging
+        return outer.selection.isPaging && outer.hidesChildScrollIndicatorsDuringPaging
     }
 
     func updateScrollIndicatorVisibility() {
@@ -252,6 +269,11 @@ internal final class PageSelectionCoordinator {
         if let next, oldID != nextID || oldIndex != next {
             host.delegate?.pageViewController(host, didSelectPageAt: next)
         }
+        host.delegate?.pageViewController(
+            host,
+            didReloadWith: host.selectedViewController,
+            currentPageIndex: host.selectedIndex
+        )
     }
 
     /// 越界请求不改变状态。新请求取消尚未完成的旧转场。
@@ -319,14 +341,13 @@ internal final class PageSelectionCoordinator {
         }
         let isAdjacent = host.selectedIndex.map { abs(index - $0) == 1 } ?? false
         let animatePage = animated && isVisible && isAdjacent && host.pagingView.bounds.width > 0
-        beginTransition(to: index, animated: animatePage)
+        beginTransition(to: index, animated: animatePage, selectionAnimation: animatePage)
         guard generation == selectionGeneration, transition?.incoming.identifier == id,
               let index = host.store.snapshot.index(of: id) else {
             return
         }
         let point = CGPoint(x: host.pageLayout.physicalIndex(index) * host.pagingView.bounds.width, y: 0)
         if animatePage {
-            transition?.isSelectionAnimation = true
             host.pagingView.setContentOffset(point, animated: true)
         } else {
             let wasSuppressing = suppressPaging
@@ -404,11 +425,11 @@ internal final class PageSelectionCoordinator {
         host.vertical.align(record)
     }
 
-    private func beginTransition(to index: Int, animated: Bool = true) {
+    private func beginTransition(to index: Int, animated: Bool = true, selectionAnimation: Bool = false) {
         guard let host else {
             return
         }
-        guard index != host.selectedIndex, host.identifiers.indices.contains(index) else {
+        guard let fromIndex = host.selectedIndex, index != fromIndex, host.identifiers.indices.contains(index) else {
             return
         }
         let id = host.identifiers[index]
@@ -438,7 +459,7 @@ internal final class PageSelectionCoordinator {
                 host.evictPages()
             }
         }
-        beginPaging()
+        beginPaging(pagingSource ?? .selection)
         guard generation == selectionGeneration, host.records[id] === incoming else {
             return
         }
@@ -446,10 +467,23 @@ internal final class PageSelectionCoordinator {
         guard generation == selectionGeneration, host.records[id] === incoming else {
             return
         }
-        let context = PageTransition(generation: generation, outgoing: host.currentRecord, incoming: incoming)
+        let context = PageTransition(
+            generation: generation,
+            outgoing: host.currentRecord,
+            incoming: incoming,
+            from: fromIndex,
+            to: index,
+            selectionAnimation: selectionAnimation
+        )
         transition = context
         withAppearanceUpdates {
-            if isVisible {
+            host.delegate?.pageViewController(
+                host,
+                willScrollToPageAt: index,
+                direction: context.direction,
+                animated: selectionAnimation
+            )
+            if isVisible, generation == selectionGeneration, transition === context {
                 context.outgoingBegan = context.outgoing != nil
                 context.outgoing?.controller.beginAppearanceTransition(false, animated: animated)
                 context.incomingBegan = true
@@ -471,7 +505,7 @@ internal final class PageSelectionCoordinator {
                 if isPaging {
                     host.vertical.align(host.currentRecord)
                 }
-                isPaging = false
+                pagingSource = nil
             }
             return
         }
@@ -532,14 +566,24 @@ internal final class PageSelectionCoordinator {
                 animated: didCommit && animated
             )
             if !continuingPaging {
-                isPaging = false
+                pagingSource = nil
             }
             if didCommit, let target = host.selectedIndex {
                 // 已提交事件在队列中的下一次选择之前发送，保持提交顺序。
                 host.storedTabBar.completeUserSelection()
                 host.delegate?.pageViewController(host, didSelectPageAt: target)
+                host.delegate?.pageViewController(
+                    host,
+                    didScrollToPageAt: target,
+                    direction: context.direction,
+                    animated: context.isSelectionAnimation
+                )
             } else {
                 host.storedTabBar.cancelUserSelection()
+                if let target = host.store.snapshot.index(of: context.incoming.identifier),
+                   let previous = host.selectedIndex {
+                    host.delegate?.pageViewController(host, didCancelScrollToPageAt: target, returnToPageAt: previous)
+                }
             }
         }
     }
@@ -569,22 +613,28 @@ internal final class PageSelectionCoordinator {
         guard let host else {
             return
         }
+        operationDepth += 1
+        defer { endOperation() }
+        if transition?.isSelectionAnimation == true {
+            finishTransition(commit: false, continuingPaging: true)
+        }
         host.storedTabBar.cancelUserSelection()
         // 每次真实分页输入都取消框架旧交互；只对业务原生减速交接去重。
         host.vertical.stopAnimation(settlingTopBounce: true)
-        beginPaging()
+        beginPaging(.gesture)
         host.pagingView.preserveAcceptedPanDisplacement()
     }
 
-    private func beginPaging() {
+    private func beginPaging(_ source: PagingSource) {
         guard let host else {
             return
         }
-        guard !isPaging else {
+        let wasPaging = isPaging
+        pagingSource = source
+        guard !wasPaging else {
             return
         }
         // 手势开始、候选页建立及候选页变化共用一次交接。
-        isPaging = true
         host.vertical.stopAnimation(settlingTopBounce: true)
         if let nested = host.currentRecord?.nestedPager {
             nested.vertical.stopAnimation(settlingTopBounce: true)
@@ -635,7 +685,7 @@ internal final class PageSelectionCoordinator {
         let delta = position - CGFloat(selectedIndex)
         if abs(delta) > 0.001 {
             let target = delta > 0 ? Int(ceil(position)) : Int(floor(position))
-            if host.pagingView.isDragging || host.pagingView.isDecelerating {
+            if pagingSource == .gesture || scrollView.isDragging || scrollView.isDecelerating {
                 beginTransition(to: target)
                 guard snapshot == snapshotGeneration, selection == selectionGeneration else {
                     return
@@ -654,6 +704,17 @@ internal final class PageSelectionCoordinator {
                 selectionGeneration: selection
             ))
         }
+        guard snapshot == snapshotGeneration, selection == selectionGeneration, let transition else {
+            return
+        }
+        let direction = PageViewController.NavigationDirection(from: transition.lastPosition, to: position)
+        transition.lastPosition = position
+        host.delegate?.pageViewController(
+            host,
+            didScrollTo: CGPoint(x: position, y: 0),
+            direction: direction,
+            animated: transition.isSelectionAnimation
+        )
     }
 
     private func publishProgress(_ progress: PagingProgress) {
@@ -694,6 +755,10 @@ internal final class PageSelectionCoordinator {
     }
 
     func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) {
+        guard !suppressPaging, transition?.isSelectionAnimation == true, let target = transitionTarget,
+              abs(logicalPosition() - CGFloat(target)) < 0.001 else {
+            return
+        }
         settlePaging()
     }
 
@@ -707,7 +772,12 @@ internal final class PageSelectionCoordinator {
         if index == host.selectedIndex {
             finishTransition(commit: false)
         } else {
-            beginTransition(to: index); finishTransition(commit: true)
+            let generation = selectionGeneration
+            beginTransition(to: index)
+            guard generation == selectionGeneration else {
+                return
+            }
+            finishTransition(commit: transitionTarget == index)
         }
         let wasSuppressing = suppressPaging
         suppressPaging = true; alignPaging(); suppressPaging = wasSuppressing

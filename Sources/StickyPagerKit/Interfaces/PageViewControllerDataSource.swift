@@ -45,35 +45,3 @@ public extension PageViewControllerDataSource {
         TabBarItem(title: "\(index + 1)")
     }
 }
-
-/// 转场完成后通知选中项；进度不会改变 selectedIndex。
-@MainActor
-public protocol PageViewControllerDelegate: AnyObject {
-    func pageViewController(_ pageViewController: PageViewController, didSelectPageAt index: Int)
-    func pageViewController(
-        _ pageViewController: PageViewController,
-        didScrollFrom fromIndex: Int,
-        to toIndex: Int,
-        progress: CGFloat
-    )
-    func pageViewController(
-        _ pageViewController: PageViewController,
-        didChangeHeaderState state: HeaderState,
-        progress: CGFloat
-    )
-}
-
-public extension PageViewControllerDelegate {
-    func pageViewController(_ pageViewController: PageViewController, didSelectPageAt index: Int) {}
-    func pageViewController(
-        _ pageViewController: PageViewController,
-        didScrollFrom fromIndex: Int,
-        to toIndex: Int,
-        progress: CGFloat
-    ) {}
-    func pageViewController(
-        _ pageViewController: PageViewController,
-        didChangeHeaderState state: HeaderState,
-        progress: CGFloat
-    ) {}
-}
