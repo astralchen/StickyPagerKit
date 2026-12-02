@@ -121,6 +121,37 @@ final class TabBarLayoutCommitTests: XCTestCase {
         }
     }
 
+    func testEqualWidthTitlesStayCenteredAfterResizingSelectedTab() throws {
+        window.showForTesting()
+        for rtl in [false, true] {
+            let bar = TabBar()
+            bar.layoutConfiguration.itemSizing = .equal
+            bar.indicatorStyle = .capsule
+            bar.semanticContentAttribute = rtl ? .forceRightToLeft : .forceLeftToRight
+            bar.items = [TabBarItem(title: "发现"), TabBarItem(title: "已关注")]
+            window.rootViewController!.view.addSubview(bar)
+            bar.setSelectedIndex(0, animated: false)
+            for width: CGFloat in [320, 560, 320] {
+                bar.frame = CGRect(x: 0, y: 100, width: width, height: 44)
+                bar.layoutIfNeeded()
+                let list = collection(bar)
+                for index in bar.items.indices {
+                    let cell = try XCTUnwrap(list.cellForItem(at: IndexPath(item: index, section: 0)))
+                    let button = try XCTUnwrap(cell.contentView.subviews.compactMap { $0 as? UIButton }.first)
+                    let title = try XCTUnwrap(button.titleLabel)
+                    let titleFrame = title.convert(title.bounds, to: cell)
+                    XCTAssertEqual(titleFrame.midX, cell.bounds.midX, accuracy: 1)
+                }
+                let selected = try XCTUnwrap(bar.selectedIndex)
+                XCTAssertEqual(indicator(bar).frame.midX, frame(bar, selected).midX, accuracy: 1)
+                if width == 560 {
+                    bar.setSelectedIndex(1, animated: false)
+                }
+            }
+            bar.removeFromSuperview()
+        }
+    }
+
     func testViewportOnlyResizeAlignsSelectionWithoutRepeatedContentResolution() {
         let source = CommitContentSource()
         let bar = mount(source)

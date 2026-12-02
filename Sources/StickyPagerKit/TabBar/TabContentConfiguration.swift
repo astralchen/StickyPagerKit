@@ -162,7 +162,7 @@ TabContentProgressDisplaying, TabColorDiagnosing {
             }
             self.updateCustomContent()
         }
-        addSubview(button)
+        mountButton(in: self)
         badge.textAlignment = .center
         badge.clipsToBounds = true
         badge.isUserInteractionEnabled = false
@@ -173,6 +173,18 @@ TabContentProgressDisplaying, TabColorDiagnosing {
 
     required init?(coder: NSCoder) {
         fatalError("请使用 init(configuration:)")
+    }
+
+    // 普通和缩放宿主都通过约束传递尺寸，旋转时配置式按钮的标题随宿主一起布局。
+    private func mountButton(in host: UIView) {
+        host.addSubview(button)
+        button.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            button.leadingAnchor.constraint(equalTo: host.leadingAnchor),
+            button.trailingAnchor.constraint(equalTo: host.trailingAnchor),
+            button.topAnchor.constraint(equalTo: host.topAnchor),
+            button.bottomAnchor.constraint(equalTo: host.bottomAnchor)
+        ])
     }
 
     private func applyConfiguration() {
@@ -408,7 +420,7 @@ TabContentProgressDisplaying, TabColorDiagnosing {
             if let customView {
                 host.addSubview(customView)
             }
-            host.addSubview(button)
+            mountButton(in: host)
             host.addSubview(badge)
             visualHost = host
             let overlay = ActivationButton(type: .custom)
@@ -425,7 +437,7 @@ TabContentProgressDisplaying, TabColorDiagnosing {
             if let customView {
                 insertSubview(customView, belowSubview: host)
             }
-            addSubview(button)
+            mountButton(in: self)
             addSubview(badge)
             button.isHighlighted = false
             activationOverlay?.removeFromSuperview()
@@ -532,7 +544,6 @@ TabContentProgressDisplaying, TabColorDiagnosing {
         super.layoutSubviews()
         colorDiagnostics?.statistics.contentLayoutPasses &+= 1
         layoutVisualHost()
-        button.frame = bounds
         button.layoutIfNeeded()
         layoutCustomContent()
         guard case let .standard(value) = storedConfiguration else {
