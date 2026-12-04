@@ -73,3 +73,8 @@ Validation/Products/
 Validation/Results/
 .swiftpm/
 __pycache__/
+
+# 验证截图原图保存在本地结果目录或外部归档
+/Validation/**/*.png
+/Validation/**/*.jpg
+/Validation/**/*.jpeg

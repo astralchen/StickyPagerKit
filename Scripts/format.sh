@@ -1,15 +1,25 @@
 #!/bin/bash
-# 框架、测试与独立 Demo 共用入口；额外参数（如 --lint）转发给 SwiftFormat。
+# 框架、测试与 Demo 共用入口，额外参数（如 --lint）转发给 SwiftFormat。
 set -euo pipefail
 cd -P "$(dirname "$0")/.."
-SP_FORMAT_ROOT="$PWD"
 
-# 格式化工具运行在 macOS；覆盖 Xcode Build Phase 继承的 iOS SDK。
-export SDKROOT="$(xcrun --sdk macosx --show-sdk-path)"
+version=0.64.0
+archive_sha256=95ea62625d0b898a7af870293311ae6f09e4a3147ecd900593687e4b9ab2fd98
+cache_dir="$PWD/.build/format-tools/$version"
+formatter="$cache_dir/swiftformat"
 
-# 只选择一个 Package target，避免重复扫描；显式补入清单、测试和独立 Demo。
-# Release 仅指格式化工具的编译配置，不改变框架和 Demo 的构建配置。
-exec xcrun --sdk macosx swift package -c release plugin \
-  --allow-writing-to-package-directory swiftformat \
-  --target StickyPagerKit "$SP_FORMAT_ROOT/Package.swift" "$SP_FORMAT_ROOT/Tests" "$SP_FORMAT_ROOT/Examples" \
-  --config "$SP_FORMAT_ROOT/.swiftformat" --cache ignore "$@"
+if [[ ! -x "$formatter" ]]; then
+  mkdir -p "$cache_dir"
+  staging="$(mktemp -d "$cache_dir/download.XXXXXX")"
+  trap 'rm -rf "$staging"' EXIT
+  curl --fail --location --silent --show-error --retry 2 \
+    "https://github.com/nicklockwood/SwiftFormat/releases/download/$version/swiftformat.zip" \
+    --output "$staging/swiftformat.zip"
+  (cd "$staging" && printf '%s  swiftformat.zip\n' "$archive_sha256" | shasum -a 256 --check)
+  unzip -p "$staging/swiftformat.zip" swiftformat > "$staging/swiftformat"
+  chmod +x "$staging/swiftformat"
+  # 解包完成后再原子替换，并行构建也只能读到完整工具。
+  mv -f "$staging/swiftformat" "$formatter"
+fi
+
+"$formatter" Package.swift Sources Tests Examples --config .swiftformat --cache ignore "$@"

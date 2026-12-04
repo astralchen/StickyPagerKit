@@ -33,7 +33,7 @@ Demo 通过本地 Package 引用根目录库，包含 `StickyPagerDemo`（应用
 - 保持主 actor 隔离、弱数据源与弱代理关系。新增系统 API 应保留 iOS 15 的可用性边界和旧系统路径，不为消除编译错误直接提高部署目标。
 - 输入处理保持现有契约：布局数值归一化、越界选择忽略、重复页面标识拒绝整次快照并保留旧状态，不改成崩溃或部分更新。
 - 公开行为或接入方式变更时同步 `README.md`；运行结果记录在 `Validation/README.md`，本指南只保留长期约定。
-- Swift 文件统一使用根目录 `.swiftformat` 和 Package 锁定的 SwiftFormat 0.64.0，按 `README.md` 的命令格式化相关文件。`Scripts/format.sh` 覆盖框架、测试与 Demo，支持 `--lint`；Demo 的 Build Phase 在编译前自动执行，失败会中止构建，单独构建 Package 不会触发。除该构建流程或用户要求外，不顺手全仓格式化。
+- Swift 文件统一使用根目录 `.swiftformat` 和 `Scripts/format.sh` 锁定的 SwiftFormat 0.64.0，按 `README.md` 的命令格式化相关文件。`Scripts/format.sh` 覆盖框架、测试与 Demo，支持 `--lint`；Demo 的 Build Phase 在编译前自动执行，失败会中止构建，单独构建 Package 不会触发。除该构建流程或用户要求外，不顺手全仓格式化。
 
 ## 需要保持的行为边界
 
@@ -106,4 +106,4 @@ git diff --check
 ## 文件与证据边界
 
 - `.build/`、`.swiftpm/`、`DerivedData/`、`Validation/Products/`、`Validation/Results/` 和 `xcuserdata/` 属于忽略的本地生成内容，不作为源码编辑或强制加入 Git。
-- `Validation/README.md`、`Validation/final-evidence.json` 及已跟踪截图是历史证据，不能从旧结果推定当前源码已验证，也不要为了得到干净结果删除失败证据。
+- `Validation/README.md`、`Validation/final-evidence.json` 及归档提交中的截图是历史证据，不能从旧结果推定当前源码已验证，也不要为了得到干净结果删除失败证据。
